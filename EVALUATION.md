@@ -39,3 +39,39 @@ At 30 decisions per second, patch onsets are drawn at decision offsets 43–68 a
 ## Direction memory
 
 The separate direction exercise trains a binary cue readout. It never changes navigation weights. Repeat each of 24 starts from seed 559621 with opposite cues and with the cell cleared immediately after the cue. Score a signed yaw greater than 0.76 radians in the last 0.4 s, more than 1.24 m of displacement toward the requested side after release, no non-boot contact and hip height above 0.8 m over the final half-second. Check all 120 Hz replays and require both pre-release motion streams to match. Erasing the cell must remove the difference between the two direction trials.
+
+## Standing jump and backflip landings
+
+Keep the original 120 Hz certification and the stricter landing score side by side. Each attempt has one placement, normal gravity, finite motor torques and no impulse. The main flight is the longest contact-free interval after initial boot support. Repeat all motor requests and require bitwise matching poses. The baseline requires at least 300 ms airborne, boot contact first, no contact by other parts, under 21 mm of joint separation, torque excess below 0.02 N·m and at least half a second of quiet upright support at the end.
+
+A jump must rise more than 20 cm at the center of mass, clear 16 cm under both boots and have bilateral takeoff and landing. A flip must invert the chest, turn more than 267° in flight, land beyond 312° and finish between 341° and 379° relative to the start. The angle combines 40% pelvis rotation with 60% chest rotation.
+
+For a **single flight**, require both boots within 75 ms of lift and landing, less than 50 ms of missing early support, initial support before 50 ms, less than 25 mm of pre-jump clearance and no second flight lasting 50 ms or longer. A flip also needs more than 255° of rotation of the line from the boots to the shoulders.
+
+A **planted landing** must additionally satisfy all three checks below. These are project criteria for this simulated body.
+
+- At the first supported sample of each boot within 75 ms of landing, the sole normal must be within 45° of vertical. Require a contact flag and at least one sole edge no more than 8 mm above the floor.
+- From 100 ms up to 400 ms after landing, require both boots simultaneously in support, within 16° of level, with both heel and toe no higher than 55 mm for at least 60% of that interval.
+- Throughout the rest of the trial, exclude any uninterrupted loss of boot support lasting at least 50 ms.
+
+The 30 Hz version guides training and retrospective screening only. A passing camera sample needs a separate 120 Hz test. Keep the nominal trial separate from randomized starts. Record every miss in `landings.csv`. A value of 180° is the failure value when either boot never arrives in the 75 ms window.
+
+## Faster running with the same motors
+
+Use the standing runner at update 1400 of velocity01 as a parent for two equal training budgets. The 96 × 80 and 160 × 128 hidden layers both start with the parent's mapping, within floating point precision. Use seed 61739, 192 worlds, 36 decisions per update and 1,000 updates per actor. Keep the 20,225-weight critic and the action limits fixed. The landing build runs 32/7 solver iterations for training. Evaluate at 224/22. Select the checkpoint from the separate 18-run validation group. Changes to cadence and target velocity are control inputs. Keep actual speed separate from the request.
+
+Start each short test upright with a 0.61 m/s request. At 0.38 s begin increasing the request at 1.42 m/s². Steering uses a lateral feedback gain of 0.18, limited to 0.138 radians. Measure the change in center-of-mass position from 6.6 to 16.6 s. Retain every start, including failures. Require alternating strikes, at least 2.25 counted steps per second rounded down, at least 1.25 flights per second rounded down, each lasting 50 ms or more with both boots over 5 mm clear, and more than 9.5% airborne samples. The final 1.5 s must contain a strike and flight. Require zero non-boot contacts, no fall, median support speed under 0.2 m/s and no torque violation over 0.02 N·m. A lane pass adds a maximum deviation of 0.61 m. Use 46 of 48 lane passes as the repeatability threshold. The separate 100 m test includes acceleration.
+
+Use fresh seeds 694721 and 409273 for the short and distance groups. Compare the parent and both actors under a common 6.45 m/s request. Use development sweeps on other starting conditions to select any additional speed requests. Separate speed among passes from speed over the whole group. One trained actor per width gives a case study.
+
+## Continuous transitions
+
+Give two policies the same observations. Blend the 21 filtered requests with a scalar that depends only on the target speed. The actor for low speeds is the learned steering and stop policy. A second actor takes over at running pace. After 2.4 s of walking, accelerate, run for 3 s, decelerate to a walk, stop for 2.65 s and walk again. Test 48 starts with seed 927431 after development.
+
+Require at least 0.40 m/s in both walking intervals, more than 3.85 m/s while running and over 9.5% genuine flight during that interval. During the central stop window require under 15 cm of displacement, mean absolute forward speed below 0.14 m/s and both boots in support for over 75% of the samples. At least two more steps must follow. The robot stays within 61 cm of the lane center, stays upright, and avoids all non-boot contacts. Recompute both networks, the blend and every solver tick. No repositioning is allowed.
+
+## Uneven surfaces
+
+The six courses share 48 initial states at seed 720983, a 0.63 m/s request and 16 simulated seconds per attempt. They include a flat surface, a 6° incline and descent, 22 uneven slabs varying by up to 32 mm above and below level, five raised bars 62 mm high, five 63 mm steps up and down, and a mixed course. The offset and selected lengths vary. Use the same actual collision geometry and initial states across controllers. The probe version reads ideal heights under the pelvis, under both boots and at six distances ahead. It has no view of the remaining route.
+
+A pass requires moving past the last obstacle by over 30 cm, covering more than 22 cm in the final second, lateral error under 85 cm and at least 18 alternating steps. Require the pelvis above 78 cm relative to the surface, pelvis and torso up-axis projections above 0.70 and 0.66, and no non-boot contact throughout. Report both the 30 Hz result and the stricter check over all 120 Hz samples. The independent replay must match all poses, motor targets and torque limits. A flat pass alone says nothing about traversing the other courses.

@@ -112,6 +112,8 @@ We kept the walking actor underneath the seven-channel aerial network. Run 18 us
 
 A development retest of update 560 turned roughly 334° in flight and 355° overall. Bel touched down on his toes, bounced and held a precarious stance. Only three of 32 perturbed starts passed the rotation and support checks. None passed the cleaner landing test without a bounce. The trajectory is a useful failure. The original film's hand-authored flip remains separate.
 
+The camera review covered 1,818 training attempts with an inverted chest and an upright finish across runs 18 and 19. In run 18 only four of 967 met the new [sole and support checks](EVALUATION.md#standing-jump-and-backflip-landings). All four used an earlier hop of 29–32 cm. In run 19 the median angle of the steeper boot at touchdown was 84.1°. None of the 851 met the new checks. These are 30 Hz training samples. A clean landing claim requires a fresh 120 Hz replay.
+
 ### 20 · How fast is Bel?
 
 An earlier checkpoint of the original sprint series, relay update 1160, held 12.22 mph for ten seconds on all 48 starts. At the more aggressive request, only 39 passed. The 46 clean 100 m finishes at the dependable setting averaged 20.23 s. These starts were upright.
@@ -161,6 +163,24 @@ For each of 24 starting conditions we gave the cell either a left or right signa
 | 10 s | 48/48 | 24/48 | 24/24 pairs |
 
 When erased, both cues led to identical motion. Bel turned left regardless of the earlier instruction. He could retain the one trained direction for longer than the training sequences. This check says nothing about remembering a route, learning new tasks during playback or general intelligence.
+
+### 23–24 · Can practice alone explain the grip result?
+
+We repeated the surface training with two controls. Run 23 used the same additional weights as the memory head and cleared its state before every decision during both training and evaluation. Run 24 continued training the original dense actor with no extra weights. The three runs started with exactly the same six walking weight and bias arrays, training seed 48817, 192 worlds and 680 updates of 36 decisions. Run 23 completed 23,297 episodes and run 24 completed 23,306. The separate validation set selected updates 640, 680 and 560 in runs 22, 23 and 24 respectively.
+
+The [2,400 trial outcomes](results/grip.csv) include every failure. For each surface use the same 96 starts. The dry, mild, slick and slick-plus-shove conditions gave 96 successes for every policy. The two lowest-grip patches were the useful test.
+
+| Controller | Successful walks on the lowest grip | Non-boot contacts | Mean distance over all starts |
+| --- | ---: | ---: | ---: |
+| Original walker | 15 / 96 | 79 | 2.37 m |
+| Original with surface practice | 93 / 96 | 3 | 5.33 m |
+| Larger head trained with state cleared | 91 / 96 | 1 | 5.07 m |
+| Recurrent, memory kept | 94 / 96 | 2 | 5.50 m |
+| Same recurrent weights, memory cleared | 92 / 96 | 3 | 5.48 m |
+
+The original retrained actor and the recurrent one both passed 91 cases, both missed one, and split five cases 2–3. Clearing the recurrent state caused two additional failures. Practice explains most of the improvement in these runs. We have one training seed and too little evidence to choose a larger controller for balance. A pass also requires sufficient progress, a steady finish, steps and limited drift, so some misses have no body contact.
+
+Each attempt started once. We reconstructed the sensor readings, state updates and all 12,096,000 requested motor angles. Replaying the inputs and floor history in fresh worlds reproduced the stored poses over 2,304,000 solver steps. Direction recall remains a distinct test with [288 cue trials](results/recall.csv) and frozen navigation weights.
 
 ### Ideas for later
 

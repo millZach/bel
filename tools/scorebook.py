@@ -22,6 +22,38 @@ def speed():
     q=json.loads((ROOT/'evaluation/clock-full/report.json').read_text())
     save('motors',[dict(hz=v['rate'],**r)for v in q['tests'].values()for r in v['axis']])
 
+def memory():
+    # Publish the paired outcomes only. No trajectories, learning archives
+    # or machine-specific metadata enter the small results tables.
+    rows = read('evaluation/recall/responses.csv')
+    assert len(rows) == 288
+    save('recall', [select(r, 'id delay_s erased cue passed uptime signed_travel_m signed_yaw_rad identical_to_go replay') for r in rows])
+    base = 'evaluation/matched-grip/'
+    report = json.loads((ROOT/base/'report.json').read_text())
+    assert report['n'] == 96 and report['seed'] == 684291
+    assert report['models']['trace']['sha256'] == report['models']['trace-clear']['sha256']
+    assert report['models']['trace-clear']['clear'] and not report['models']['trace']['clear']
+    out = []
+    for scene in ('dry', 'mild', 'slick', 'ice', 'shove'):
+        paired = None
+        for model in ('walk', 'plain', 'instant', 'trace', 'trace-clear'):
+            data = read(base+model+'-'+scene+'.csv')
+            assert [int(x['id']) for x in data] == list(range(96))
+            inputs = [select(x,'id command onset low_mu changed impulse') for x in data]
+            if paired is None:
+                paired = inputs
+            assert paired == inputs
+            table = report['models'][model]['tests'][scene]
+            assert table['replay'] == 96
+            assert sum(int(x['pass_120']) for x in data) == table['pass_120']
+            assert all(x['replay'] == 'True' for x in data)
+            out.extend(dict(scene=scene, model=model, **select(x,
+                'id pass_120 fall finish metres steps side slip onset low_mu changed impulse command replay')) for x in data)
+    save('grip', out)
+
+
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('group',choices=['speed'])
-    if p.parse_args().group=='speed':speed()
+    groups = {'speed': speed, 'memory': memory}
+    p = argparse.ArgumentParser()
+    p.add_argument('group', choices=groups)
+    groups[p.parse_args().group]()

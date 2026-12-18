@@ -123,6 +123,52 @@ class PublicChecks(unittest.TestCase):
             self.assertEqual(len(axes), 21)
             self.assertEqual(set(sorted(axes, key=axes.get, reverse=True)[:2]), {"R hip pitch", "L hip pitch"})
 
+    def test_direction_memory(self):
+        data = rows("recall")
+        self.assertEqual(len(data), 288)
+        for delay in (.5, 3., 10.):
+            for erased in (0, 1):
+                group = [r for r in data if float(r["delay_s"]) == delay and int(r["erased"]) == erased]
+                self.assertEqual(48, len(group))
+                by_id = {(int(r["id"]), int(r["cue"])): r for r in group}
+                for i in range(24):
+                    a, b = (by_id[i, cue] for cue in (-1, 1))
+                    for row in (a, b):
+                        self.assertEqual("True", row["identical_to_go"])
+                        self.assertEqual("True", row["replay"])
+                        good = (int(row["uptime"]) and float(row["signed_travel_m"]) > 1.24
+                                and float(row["signed_yaw_rad"]) > .76)
+                        self.assertEqual(int(row["passed"]), int(good))
+                    self.assertEqual([1-erased, 1], [int(a["passed"]), int(b["passed"])])
+                    if erased:
+                        for name in ("signed_travel_m", "signed_yaw_rad"):
+                            self.assertEqual(float(a[name]), -float(b[name]))
+
+    def test_grip_pairing(self):
+        data = rows("grip")
+        self.assertEqual(len(data), 2400)
+        for scene in ("dry", "mild", "slick", "ice", "shove"):
+            trial = {}
+            for model in ("walk", "plain", "instant", "trace", "trace-clear"):
+                group = [r for r in data if r["model"] == model and r["scene"] == scene]
+                self.assertEqual(list(range(96)), [int(r["id"]) for r in group])
+                expected = {"walk": 15, "plain": 93, "instant": 91, "trace": 94, "trace-clear": 92}
+                self.assertEqual(expected[model] if scene == "ice" else 96,
+                                 sum(int(r["pass_120"]) for r in group))
+                for r in group:
+                    cue = tuple(r[k] for k in ("onset", "changed", "low_mu", "impulse", "command"))
+                    self.assertEqual(trial.setdefault(r["id"], cue), cue)
+                    self.assertEqual("True", r["replay"])
+                    self.assertEqual(scene == "dry", int(r["onset"]) < 0)
+                    self.assertEqual(scene == "dry", int(r["changed"]) == 0)
+                    self.assertAlmostEqual(14. if scene == "shove" else 0., float(r["impulse"]), places=4)
+                    if int(r["pass_120"]):
+                        self.assertEqual("0", r["fall"])
+                        self.assertEqual("1", r["finish"])
+                        self.assertGreaterEqual(int(r["steps"]), 9)
+                        self.assertGreater(float(r["metres"]), 8 * .62 * float(r["command"]))
+                        self.assertLess(abs(float(r["side"])), .75)
+
     def test_first_volume(self):
         data = rows("first-17")
         self.assertEqual(list(range(1,18)), [int(r["chapter"]) for r in data])

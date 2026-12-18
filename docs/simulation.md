@@ -105,6 +105,42 @@ FL_LAND=1 python3 -B tests/starts.py runs/start01/0760.npz race-repeat \
   --top 6.45 --gain .33 --seed 341187 --seconds 23 --finish
 ```
 
+## Additional checks
+
+Use the walking actor exported in [Use the recorded policies](#use-the-recorded-policies). The 3.5 s course exercise checks controller and replay consistency. Most obstacles require a longer test to finish.
+
+```bash
+python3 -B tests/test_touchdown.py -v
+FL_TRACK=1 python3 -B src/terrain.py
+FL_TRACK=1 python3 -B tests/trail.py build/walk.npz local-ground \
+  --seconds 3.5 --n 2 --threads 1
+FL_TRACK=1 python3 -B tests/trail.py build/walk.npz local-probes \
+  --seconds 3.5 --n 2 --threads 1 --probes
+```
+
+This small airborne search exercises the two kinds of landing and the 120 Hz reviewer. Two updates suffice for checking the software. The runs are much too short to learn these skills.
+
+```bash
+for task in flip jump
+do
+  FL_ARMOR=1 FL_PACK=1 python3 -B src/record.py cushion "local-$task" \
+    --task "$task" --base build/walk.npz --n 12 --h 91 --repeat 2 \
+    --seed 391 --updates 2 --threads 1
+  FL_ARMOR=1 python3 -B tests/gym.py "runs/local-$task/best.npz" \
+    "local-$task" --n 4 --threads 1
+  FL_ARMOR=1 python3 -B tests/air_review.py "evaluation/local-$task"
+done
+```
+
+If you have the corresponding full checkpoints, use the matched floor test below. The last label switches off state carry at playback while loading the same checkpoint. After the separate cue test and this run finish, `tools/scorebook.py memory` extracts the two compact tables.
+
+```bash
+FL_GRIP=1 python3 -B tests/traction_test.py matched-grip \
+  walk=runs/walk01/best.npz plain=runs/plain01/best.npz \
+  instant=runs/instant01/best.npz trace=runs/trace01/best.npz \
+  trace-clear=runs/trace01/best.npz
+```
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

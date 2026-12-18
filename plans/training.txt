@@ -20,3 +20,5 @@
 20-velocity|velocity01|Top speed|Sustaining pace at higher requests
 21-start|start01|Track start|Four supports and a low first step
 22-trace|trace01|Memory|Adapting to unannounced changes in grip
+23-instant|instant01|Memory control|Same training with no state carried forward
+24-practice|plain01|Practice|Original walker learning on slippery floors
