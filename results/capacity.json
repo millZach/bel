@@ -1,0 +1,138 @@
+[
+  {
+    "actor": "parent",
+    "group": "short",
+    "seed": 694721,
+    "speeds": [
+      6.45
+    ],
+    "actor_parameters": 21845,
+    "model_sha256": "2e077a51945f4d53f329ecb2622c90082ba1f7ef76338fa19029a2edd99af5a4",
+    "starts_sha256": "d2bdaccfc9c51e80c9914dbdce7cf822af58ec6449feaac7a6ad60a88e5474f1",
+    "seconds": 16.6,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": false
+  },
+  {
+    "actor": "parent",
+    "group": "hundred",
+    "seed": 409273,
+    "speeds": [
+      6.45
+    ],
+    "actor_parameters": 21845,
+    "model_sha256": "2e077a51945f4d53f329ecb2622c90082ba1f7ef76338fa19029a2edd99af5a4",
+    "starts_sha256": "33c4c46faf873c0232ef415e0582ce1cdd4b61a09ee01a5988cc2c23d3832fdc",
+    "seconds": 24.0,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": true
+  },
+  {
+    "actor": "same",
+    "group": "short",
+    "seed": 694721,
+    "speeds": [
+      6.45,
+      7.5
+    ],
+    "actor_parameters": 21845,
+    "model_sha256": "08e8244fcd8cea2f49fc8f4e0f57569fdf34f0003b20bd715cab5eb67c1bc2f7",
+    "starts_sha256": "d2bdaccfc9c51e80c9914dbdce7cf822af58ec6449feaac7a6ad60a88e5474f1",
+    "seconds": 16.6,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": false
+  },
+  {
+    "actor": "same",
+    "group": "hundred",
+    "seed": 409273,
+    "speeds": [
+      6.45,
+      7.5
+    ],
+    "actor_parameters": 21845,
+    "model_sha256": "08e8244fcd8cea2f49fc8f4e0f57569fdf34f0003b20bd715cab5eb67c1bc2f7",
+    "starts_sha256": "33c4c46faf873c0232ef415e0582ce1cdd4b61a09ee01a5988cc2c23d3832fdc",
+    "seconds": 24.0,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": true
+  },
+  {
+    "actor": "wide",
+    "group": "short",
+    "seed": 694721,
+    "speeds": [
+      6.45,
+      7.5
+    ],
+    "actor_parameters": 43957,
+    "model_sha256": "a842d596da6ce0f204b9463e47536cb50af9cd09810c114c6e97bbfab98f3047",
+    "starts_sha256": "d2bdaccfc9c51e80c9914dbdce7cf822af58ec6449feaac7a6ad60a88e5474f1",
+    "seconds": 16.6,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": false
+  },
+  {
+    "actor": "wide",
+    "group": "hundred",
+    "seed": 409273,
+    "speeds": [
+      6.45,
+      7.5
+    ],
+    "actor_parameters": 43957,
+    "model_sha256": "a842d596da6ce0f204b9463e47536cb50af9cd09810c114c6e97bbfab98f3047",
+    "starts_sha256": "33c4c46faf873c0232ef415e0582ce1cdd4b61a09ee01a5988cc2c23d3832fdc",
+    "seconds": 24.0,
+    "t0": 6.6,
+    "acc": 1.42,
+    "rate": 1.0,
+    "guide": 0.18,
+    "iterations": 224,
+    "corrections": 22,
+    "batch": 12,
+    "n": 48,
+    "geometry": "landing",
+    "finish": true
+  }
+]

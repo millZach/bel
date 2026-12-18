@@ -91,10 +91,17 @@ def run(args):
  else:
   for label,direction in [('front',0),('back',180)]:
    c,s,p,imp=push_data(n,FALL_SEED,91,direction,16)
-   b=simulate(args.actor,c,s,p,seconds=RISE_SECS,threads=args.threads,push={60:imp},recovery=args.rise,back=args.supine,
-    method=args.method,delay=args.delay,wait_blend=args.blend,stable=args.stable,
-    back_method=args.back_method,iteration=args.iteration,correction=args.correction)
+   def rollout(threads):
+    return simulate(args.actor,c,s,p,seconds=RISE_SECS,threads=threads,push={60:imp},recovery=args.rise,
+        back=args.supine,method=args.method,delay=args.delay,wait_blend=args.blend,stable=args.stable,
+        back_method=args.back_method,iteration=args.iteration,correction=args.correction)
+   b=rollout(args.threads)
+   # Recompute every decision from one placement, preserving the inference
+   # batch. The independent open-loop single-tick replay follows in record().
+   from regain import compare
+   check=compare(b,rollout(1),imp,args.delay,args.blend)
    values['tests'][label]=record(dest,label,b,n,args.actor,args.rise,args.supine,args.threads)
+   values['tests'][label].update(check)
    del b
  (dest/'report.json').write_text(json.dumps(values,indent=2,default=float)+'\n')
 if __name__=='__main__':

@@ -46,10 +46,11 @@ def render(run,output,title,label,w=1280,h=720,begin=0,end=None,stride=1,crf=20,
   if b<=begin:continue
   if a>=end:break
   z=f['state'];trials=f['trial'];frames=f['frame']
+  ground=f['terrain'] if 'terrain' in f else None
   for i in range(max(a,begin),min(b,end)):
    if (i-begin)%stride:continue
    k=i-a
-   draw(dst,z[k],lanes,trials[k],frames[k],title,label,i//H+1,total,history[i//H],info['worlds'],i,yaw,False,f['terrain'][k] if 'terrain'in f else None,height)
+   draw(dst,z[k],lanes,trials[k],frames[k],title,label,i//H+1,total,history[i//H],info['worlds'],i,yaw,False,ground[k] if ground is not None else None,height)
    if i in stills:png(dst,output.with_name(output.stem+f'_{i:06d}.png'))
    if proc:proc.stdin.write(dst)
    j+=1

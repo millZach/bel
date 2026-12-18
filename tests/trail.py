@@ -9,6 +9,9 @@ def check_commands(actor, group, probes):
  # only its usual sensors. Terrain feedback gets the same 128 input slots.
  assert HULL == 'course' and not group['impulse'].any() and not group['mode'].any()
  assert (group['settings'][:,:2] == [30,120]).all()
+ assert np.array_equal(group['desired'][:,0],rest(len(group['state'])))
+ assert np.array_equal(group['clock'][:,0],group['phase0'])
+ assert (group['pace'] == np.float32(.63)).all()
  scan=terrain.Scan(group['terrain'])
  for j in range(1,group['state'].shape[1]):
   z=group['state'][:,j-1]

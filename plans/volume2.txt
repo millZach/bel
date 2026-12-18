@@ -1,0 +1,9 @@
+flip02|5|270|0|91|An extra hop|Two takeoffs before landing|79
+flip03|5|760|0|91|On his toes|A bounce after the turn|78
+velocity01|3|199|156|113|Faster strides|Holding speed in training|66
+start01|2|100|0|128|Four points|Hands down, then drive|63
+trace01|3|116|115|97|Changing grip|Recurrent controller|53
+instant01|1|113|147|94|No memory carry|Cleared at each decision|66
+plain01|2|93|108|94|More practice|Original network on slick ground|59
+speed02|4|135|158|112|Sprint training|More practice at higher speeds|72
+speedwide|0|127|158|112|A wider network|Same training budget|72

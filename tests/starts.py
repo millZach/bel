@@ -3,7 +3,7 @@
 Retest every requested angle at 120 Hz. The initial stance is a static
 placement. The timer starts on release, before the first free decision.
 """
-import argparse,json
+import argparse,json,hashlib
 from pathlib import Path
 import numpy as np
 import driveout,rollout
@@ -20,10 +20,13 @@ def proof(net,b,gain):
     assert np.all(b['mode'][:,:hold+1]==5) and np.all(b['mode'][:,hold+1:]==0)
     assert (b['desired'][:,:hold+1]==b['desired'][:,:1]).all()
     assert not np.any(b['impulse']) and not np.any(b['config'][:,7:13])
+    assert (b['clock'][:, :hold+1] == b['phase0'][:,None]).all()
     for t in range(hold,b['state'].shape[1]-1):
         q=b['desired'][:,t]
         x,h=driveout.cue(b['state'][:,t],q,b['pace'][:,t+1],b['clock'][:,t],t-hold,gain)
         assert np.array_equal(x,b['readings'][:,t+1]) and np.array_equal(h,b['bearing'][:,t+1])
+        hz=driveout.freq(b['pace'][:,t+1])
+        assert np.array_equal(b['clock'][:,t]+np.float32(2*np.pi/30.)*hz,b['clock'][:,t+1])
         a=net.action(x,t-hold)
         assert np.array_equal(a,b['raw'][:,t+1])
         assert np.array_equal(driveout.servo(q,a),b['desired'][:,t+1])
@@ -37,8 +40,13 @@ def opening(z,hold,side):
     contact=bool((wait[:,[4,6,9,11],13]>.5).all())
     ready=contact and drift<.002 and hip>0. and stagger>.35
     arm=run[:,[6,11],13]>.5
-    final=np.flatnonzero(arm.any(1))
+    # The first release and the last contact differ if a later fall
+    # brings a hand back to the track. Keep that return in the veto.
+    loaded=arm.any(1)
+    final=np.flatnonzero(loaded)
     free=int(final[-1])+1 if len(final) else 0
+    release=np.flatnonzero(~loaded)
+    lifted=int(release[0]) if len(release) else None
     other=run[:,[0,1,2,3,5,7,8,10],13].max(1)>.5
     clear=bool(free<=28 and not other.any())
     land=[];off=[]
@@ -60,7 +68,10 @@ def opening(z,hold,side):
     lead=bool(off[0]>=off[1]+3 and off[0]<=47 and rear)
     clean=bool(ready and clear and lead and 25.<low<86. and early>1.15)
     return dict(ready=int(ready),four=int(contact),stagger_m=stagger,hip_above_shoulders_m=hip,
-        drift_mm=1000.*drift,clear=int(clear),release_ms=free*1000./120.,
+        drift_mm=1000.*drift,clear=int(clear),
+        release_ms=None if lifted is None else lifted*1000./120.,
+        last_hand_contact_ms=float(final[-1]*1000./120.) if len(final) else None,
+        hand_returned=int(lifted is not None and len(final)>0 and final[-1]>lifted),
         front_ms=off[0]*1000./120.,rear_ms=off[1]*1000./120.,
         rear_first=int(rear),lead=int(lead),first_strike_ms=land[0][0]*1000./120. if land else None,
         first_second_m=early,lean_150_400ms=low,lean_750ms=float(pitch[90]),clean=int(clean))
@@ -82,7 +93,9 @@ def trial(f,z,side,finish,t0):
         good=int(a['clean'] and ok),speed_mps=r['speed_mps'],mph=r['mph'],peak_1s_mps=r['peak_1s_mps'],
         lateral_m=peak,peak_motor=strength['peak_motor_fraction'],excess_nm=strength['worst_excess_Nm'],
         flight=r['air_share'],cadence=r['cadence_hz'],slip=r['toe_slip_mps'],
-        elbow_deg=r['elbow_deg'],swing_deg=r['swing_deg'],tilt_deg=r['tilt_deg'],identical=True)
+        elbow_deg=r['elbow_deg'],swing_deg=r['swing_deg'],tilt_deg=r['tilt_deg'],
+        deepest_sole_mm=max(0.,-1000.*float(z[:,[4,9],14:16].min())),
+        hip_pitch_near_cap=r['hip_pitch_near_cap'],identical=True)
     for d in (5,10,20,50,100):result['time%d_s'%d]=gate(dist,d)
     return result,g
 
@@ -121,7 +134,11 @@ def test(model,name,n,seed,seconds,top,offset,ramp,hold,gain,iterations,correcti
     if gait:writecsv(d/'gait.csv',gait)
     print_stats([r for r in gait if r['good']],name)
     counts={k:sum(r[k] for r in rows) for k in 'ready four clear rear_first lead clean running lane good identical'.split()}
-    summary=dict(config=meta,counts=counts)
+    summary=dict(config=meta,counts=counts,
+        model_sha256=hashlib.sha256(Path(model).read_bytes()).hexdigest(),
+        runner_sha256=hashlib.sha256(Path(runner).read_bytes()).hexdigest() if runner else None,
+        starts_sha256=hashlib.sha256(c.tobytes()+q.tobytes()+ph.tobytes()).hexdigest(),
+        commands_checked=n*round(30*seconds)*21, solver_steps_checked=n*(round(30*seconds)+hold)*4)
     print(name,counts)
     for key,valid in [('all',rows),('good',[r for r in rows if r['good']])]:
         if not valid:continue

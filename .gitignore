@@ -44,6 +44,7 @@
 /plans/*
 !/plans/training.txt
 !/plans/volume1.txt
+!/plans/volume2.txt
 !/examples/
 /examples/*
 !/examples/walk.json

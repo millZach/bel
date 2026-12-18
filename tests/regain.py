@@ -33,3 +33,30 @@ def review(group,rows,threads):
              states_120Hz=int(len(z)*(len(z[0])-1)),resumed_checked=int(col('resumed_120Hz').sum()),
              torque_excess_Nm=float(col('worst_excess_Nm').max()),joint_separation_mm=float(col('most_joint_separation_mm').max()),
              front_used=int((col('first_controller')==2).sum()),back_used=int((col('first_controller')==3).sum()))
+
+def compare(group, repeated, impulse, delay, blend):
+ """Confirm the two-second push, the settling window, and command replay."""
+ from env import rest, BASE
+ n, frames = group['mode'].shape
+ for name in group:
+  assert np.array_equal(group[name], repeated[name]), name
+ expected = np.zeros_like(group['impulse'])
+ expected[:, 61] = impulse
+ assert np.array_equal(expected, group['impulse'])
+ assert np.array_equal(group['desired'][:, 0], rest(n))
+ assert (group['settings'][:, :2] == [30, 120]).all()
+ mode = group['mode']
+ assert not mode[:, 0].any()
+ contact = group['state'][:, :-1, [0,1], 13].max(2) > .5
+ trigger = (mode[:, :-1] == 0) & (mode[:, 1:] > 0)
+ assert np.array_equal(trigger, (mode[:, :-1] == 0) & contact)
+ wait = mode[:, 1:] == 1
+ duration = np.zeros_like(wait)
+ for j in range(min(delay, frames-1)):
+  duration[:, j:] |= trigger[:, :frames-1-j]
+ assert np.array_equal(wait, duration)
+ previous = group['desired'][:, :-1][wait]
+ assert np.array_equal(previous + blend*(BASE - previous), group['desired'][:, 1:][wait])
+ assert not group['raw'][:, 1:][wait].any()
+ return dict(checked_joint_requests=n*(frames-1)*21, settling_requests=int(wait.sum()*21),
+             push_step=60, closed_loop_trials=n)

@@ -64,6 +64,12 @@ Start each short test upright with a 0.61 m/s request. At 0.38 s begin increasin
 
 Use fresh seeds 694721 and 409273 for the short and distance groups. Compare the parent and both actors under a common 6.45 m/s request. Use development sweeps on other starting conditions to select any additional speed requests. Separate speed among passes from speed over the whole group. One trained actor per width gives a case study.
 
+## Transferring sprint speed to a track start
+
+Use the same learned low drive from update 760 of start01, initial contact problem, 21-decision settling time and physical release criteria as the four-point retest. The previous single actor remains the control. For the two-actor condition, give both the same observed body, commands, heading feedback and clock. Blend raw actions by one smooth scalar from 0 to 1 for the entire body, before filtering and clipping the requested angles. The faster actor takes over once. The two-actor trials retain the track start's clock function, even at higher requests. No force, body repositioning or joint target sequence is available.
+
+Choose speed request, handoff timing and gain on development starts only. Compare on 48 paired starts at seed 318723 over 13 seconds from release. Use a separate 48 at seed 783269 with a 23-second window for the 100 m line. Time the race from release. Measure sustained speed after three seconds. Require the same clean low start, running gait and lane checks, with a target of at least 46 combined passes out of 48. Compare the two leg timings, ankle reach and pelvis heights again. Report both the chosen requests and actual speeds.
+
 ## Continuous transitions
 
 Give two policies the same observations. Blend the 21 filtered requests with a scalar that depends only on the target speed. The actor for low speeds is the learned steering and stop policy. A second actor takes over at running pace. After 2.4 s of walking, accelerate, run for 3 s, decelerate to a walk, stop for 2.65 s and walk again. Test 48 starts with seed 927431 after development.

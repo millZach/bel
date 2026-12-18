@@ -141,6 +141,56 @@ FL_GRIP=1 python3 -B tests/traction_test.py matched-grip \
   trace-clear=runs/trace01/best.npz
 ```
 
+## Sprint practice and width
+
+The public sprint example exercises the 21-output controller. The longer comparison requires the previous training checkpoint and the native landing build. Its checks verify the two initial actors against 512 observation vectors and compare the original weight blocks and critic. The training-only loss can change the learned weights. It does not run when racing.
+
+```bash
+export FL_LAND=1 FL_PACK=1
+for run in speed02 speedwide
+do
+  args=()
+  if [ "$run" = speedwide ]; then args+=(--wide); fi
+  python3 -B src/record.py capacity "$run" --threads 6 --h 36 \
+    --seed 61739 --updates 1000 --duration 288 --init runs/velocity01/1400.npz \
+    --std .166 --endstd .076 --gamma .984 --lam .945 "${args[@]}"
+done
+python3 -B tests/width.py
+python3 -B tests/trackmeet.py runs/speed02/best.npz capacity-same-short \
+  --style capacity --guide .18 --acc 1.42 --t0 6.6 --iterations 224 --corrections 22 \
+  --batch 12 --n 48 --seconds 16.6 --seed 694721 --threads 5 --speeds 6.45 7.50 --proof
+unset FL_LAND FL_PACK
+```
+
+Use the exact [protocol](../EVALUATION.md) for the other comparisons. The wide run uses `speedwide/best` with the same settings. For the original use `velocity01/1400`, `--style velocity` and only 6.45. Use `--finish --seconds 24 --seed 409273` for distance. Output folder names are `capacity-{parent,same,wide}-{short,hundred}`. Once all six folders exist, `python3 -B tools/scorebook.py capacity` exports the selected measurements and model digests. Retain the full reports separately.
+
+## Four-point transfer
+
+Use the landing build, frozen start controller and selected original-width runner. Keep the two seeds separate. These commands write new trials and require the corresponding training checkpoints.
+
+```bash
+export FL_LAND=1
+for actor in single transfer
+do
+  opts=(--top 6.45)
+  if [ "$actor" = transfer ]; then
+    opts=(--top 7.50 --runner runs/speed02/best.npz --begin 1.55 --transition 1.50)
+  fi
+  for group in short hundred
+  do
+    trial=(--seed 318723 --seconds 13)
+    if [ "$group" = hundred ]; then trial=(--seed 783269 --seconds 23 --finish); fi
+    python3 -B tests/starts.py runs/start01/0760.npz "transfer-$actor-$group" \
+      --batch 12 --n 48 --gain .33 --t0 3 --iterations 224 --corrections 22 \
+      --threads 5 "${opts[@]}" "${trial[@]}"
+  done
+done
+python3 -B tools/scorebook.py transfer
+unset FL_LAND
+```
+
+The initial hold lasts 21 decisions. Count release from the go signal to the first solver tick with both hand supports free. Track later hand strikes independently. The clean-start and lane checks still reject a fall. In the film the set position and the last 15 metres come from trial 0 of the same distance test.
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

@@ -52,8 +52,113 @@ def memory():
     save('grip', out)
 
 
+def capacity():
+    """Publish matched starts separately from each actor's speed search."""
+    import hashlib
+    root = ROOT/'evaluation'
+    records = []
+    inputs = {}
+    choices = {}
+    manifests = []
+    for name, policy in (('parent', 'velocity01/1400'), ('same', 'speed02/best'), ('wide', 'speedwide/best')):
+        weights = 'runs/'+policy+'.npz'
+        for group, seed in (('short', 694721), ('hundred', 409273)):
+            folder = 'capacity-'+name+'-'+group
+            base = root/folder
+            q = json.loads((base/'report.json').read_text())
+            assert q['n'] == 48 and q['seed'] == seed and q['controller_checked']
+            assert (q['iterations'], q['corrections'], q['geometry']) == (224, 22, 'landing')
+            assert (q['acc'], q['guide'], q['t0'], q['batch']) == (1.42, .18, 6.6, 12)
+            assert q['finish'] == (group == 'hundred')
+            assert q['seconds'] == (24 if q['finish'] else 16.6)
+            assert q['model'] == weights
+            assert q['model_sha256'] == hashlib.sha256((ROOT/weights).read_bytes()).hexdigest()
+            assert q['actor_parameters'] == (43957 if name == 'wide' else 21845)
+            assert inputs.setdefault(group, q['starts_sha256']) == q['starts_sha256']
+            assert choices.setdefault(name, q['speeds']) == q['speeds']
+            assert q['speeds'][0] == 6.45 and q['rate'] == 1
+            manifests.append(dict(actor=name, group=group, **{k: q[k] for k in (
+                'seed', 'speeds', 'actor_parameters', 'model_sha256', 'starts_sha256', 'seconds', 't0',
+                'acc', 'rate', 'guide', 'iterations', 'corrections', 'batch', 'n', 'geometry', 'finish')}))
+            for request in q['speeds']:
+                key = 'pace-%03d' % round(request*100)
+                summary = q['tests'][key]
+                n = round(q['seconds']*30)*q['n']
+                assert summary['commands_checked'] == n*21 and summary['solver_steps_checked'] == n*4
+                cases = read(base/(key+'.csv'))
+                gait = {r['id']:r for r in read(base/(key+'-gait.csv'))}
+                assert [int(r['id']) for r in cases] == list(range(48))
+                assert summary['identical'] == 48
+                count = 0
+                for r in cases:
+                    assert r['identical'] == 'True'
+                    ok = int(r['passed'])
+                    lane = int(ok and float(r['peak_lateral_m']) <= .61)
+                    count += lane
+                    if ok:
+                        assert gait[r['id']]['passed'] == '1'
+                    gaps = {k:gait.get(r['id'], {}).get(k, '') for k in (
+                        'gap_step_ms','gap_stance_ms','gap_reach_cm','gap_low_hip_cm')}
+                    records.append(dict(actor=name, group=group, request=request, lane=lane,
+                        **select(r, 'id passed speed_mps mph time100_s peak_lateral_m air_share strides flights '
+                                    'toe_slip_mps motor_fraction nonboot_contacts deepest_sole_mm '
+                                    'hip_pitch_near_cap tilt_deg elbow_deg swing_deg identical'), **gaps))
+                assert count == summary['in_lane']
+    assert inputs['short'] != inputs['hundred']
+    save('capacity', records)
+    (ROOT/'results/capacity.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
+def transfer():
+    """Check paired four-point starts and export gait differences per trial."""
+    import hashlib
+    rows = []
+    conditions = {}
+    manifests = []
+    sources = {}
+    for actor in ('single','transfer'):
+        for group, seed in (('short',318723), ('hundred',783269)):
+            d = ROOT/'evaluation'/('transfer-'+actor+'-'+group)
+            meta = json.loads((d/'report.json').read_text())
+            spec = meta['config']
+            assert spec['n'] == 48 and spec['seed'] == seed
+            assert (spec['model'], spec['geometry']) == ('runs/start01/0760.npz', 'landing')
+            assert (spec['hold'], spec['t0'], spec['iterations'], spec['corrections']) == (21,3,224,22)
+            assert bool(spec['runner']) == (actor == 'transfer')
+            assert spec['finish'] == (group == 'hundred')
+            assert spec['seconds'] == (23 if spec['finish'] else 13)
+            assert conditions.setdefault(group, meta['starts_sha256']) == meta['starts_sha256']
+            frozen = select(spec,'top offset ramp gain runner begin transition origin spread variation')
+            assert sources.setdefault(actor, frozen) == frozen
+            controls = {key: meta[key] for key in ('starts_sha256','model_sha256','runner_sha256',
+                                                    'commands_checked','solver_steps_checked')}
+            for key in ('model','runner'):
+                if spec[key]:
+                    assert controls[key+'_sha256'] == hashlib.sha256((ROOT/spec[key]).read_bytes()).hexdigest()
+            assert controls['commands_checked'] == 48*21*round(30*spec['seconds'])
+            assert controls['solver_steps_checked'] == 48*4*(round(30*spec['seconds'])+spec['hold'])
+            manifests.append(dict(actor=actor, group=group, seed=seed, **frozen, **controls))
+            trials = read(d/'trials.csv')
+            gait = {r['id']:r for r in read(d/'gait.csv')}
+            assert [int(r['id']) for r in trials] == list(range(48))
+            for r in trials:
+                assert r['identical'] == 'True'
+                assert int(r['good']) == int(r['clean'] == '1' and r['lane'] == '1')
+                gaps = {k:gait.get(r['id'],{}).get(k,'') for k in (
+                    'gap_step_ms','gap_stance_ms','gap_reach_cm','gap_low_hip_cm')}
+                if int(r['good']):
+                    assert all(gaps.values())
+                rows.append(dict(actor=actor, group=group, request=spec['top'], **gaps,
+                    **select(r, 'id side four ready release_ms last_hand_contact_ms hand_returned rear_ms front_ms rear_first first_second_m '
+                                'lean_150_400ms clean running lane good mph speed_mps time10_s time50_s time100_s '
+                                'lateral_m hip_pitch_near_cap deepest_sole_mm flight slip peak_motor identical')))
+    assert conditions['hundred'] != conditions['short']
+    save('transfer', rows)
+    (ROOT/'results/transfer.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
 if __name__=='__main__':
-    groups = {'speed': speed, 'memory': memory}
+    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer}
     p = argparse.ArgumentParser()
     p.add_argument('group', choices=groups)
     groups[p.parse_args().group]()

@@ -6,7 +6,7 @@ from medley import route,sample,execute,split,guide
 from learning import load
 from rollout import episode,conditions,write,footfalls
 from verify_batch import solve,power
-from body import up,MASS
+from body import up,MASS,rest
 
 def judge(f,z,ix):
  p=power(z,f['config']);hz=120
@@ -38,6 +38,11 @@ def test(args):
  rows=[];go=load(args.walk);race=load(args.run);first=False
  for k in range(0,n,args.batch):
   group=sample(args.walk,args.run,c[k:k+args.batch],ph[k:k+args.batch],speeds,args.low,args.high,args.guide,args.iterations,args.corrections,args.threads)
+  assert not group['mode'].any() and not group['impulse'].any()
+  assert np.array_equal(group['desired'][:,0],rest(len(group['state'])))
+  assert np.array_equal(group['clock'][:,0],group['phase0'])
+  assert (group['pace'][:,1:]==speeds[None,:]).all()
+  assert (group['blend'][:,1:]==split(speeds,args.low,args.high)[None,:]).all()
   sol=solve(group,args.threads)
   for j,s in enumerate(speeds,1):
    z=group['state'][:,j-1];h=guide(z,args.guide)
@@ -56,7 +61,8 @@ def test(args):
   w=csv.DictWriter(f,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
  values={k:np.array([x[k]for x in rows])for k in rows[0]}
  stats={k:(int(q.sum()) if k in ('passed','upright') else float(q.mean()))for k,q in values.items()if k!='index'}
- output=dict(**vars(args),onsets_s=ix.tolist(),actions_verified=n*len(speeds)*21,physics_steps_verified=n*len(speeds)*4,averages_and_counts=stats)
+ output=dict(**vars(args),starts_sha256=hashlib.sha256(c.tobytes()+ph.tobytes()).hexdigest(),
+             onsets_s=ix.tolist(),actions_verified=n*len(speeds)*21,physics_steps_verified=n*len(speeds)*4,averages_and_counts=stats)
  for key in ('walk','run'):output[key+'_sha256']=hashlib.sha256(Path(vars(args)[key]).read_bytes()).hexdigest()
  (dest/'results.json').write_text(json.dumps(output,indent=2)+'\n');print({k:round(v,4)for k,v in stats.items()})
 if __name__=='__main__':

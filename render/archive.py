@@ -18,6 +18,7 @@ def record(slug,run,title,caption,crf=22,threads=4):
   assert saved['run']==run and saved['frames']==n and digest(path)==saved['sha256']
   verify(path,n,1280,720,chapters=True)
   confirm(path,n,saved['bookmarks'])
+  assert cue_points(run, n, info['update_steps'], records) == saved['bookmarks'], 'highlight markers changed'
   print('KNOWN',path,n,'frames',flush=True);return
  if path.exists():raise RuntimeError(('Review existing file before replacing',str(path)))
  if shutil.disk_usage('.').free<4*1024**3:raise RuntimeError('Less than 4 GiB of working space')

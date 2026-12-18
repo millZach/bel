@@ -1,7 +1,7 @@
 """Standing start and over-ground speed tests in the unchanged armored robot.
 Score fixed-duration speed trials separately from clean 100 m finishes.
 """
-import argparse,json,csv
+import argparse,json,csv,hashlib
 import numpy as np
 from pathlib import Path
 import sprint,dash,rollout,tempo
@@ -64,6 +64,8 @@ def lane(f,z,finish=False,t0=4.,line=100.):
    flights=len(flights),strides=len(steps),cadence_hz=len(steps)/sec,clearance_m=float(post[:,[4,9],14:16].min((1,2)).max()),
    toe_slip_mps=slip,flat_slip_m=float(np.median(slips))if slips else None,
    joint_error_mm=m['worst_gap_mm'],motor_fraction=m['peak_motor_fraction'],nonboot_contacts=int(other.sum()),
+   deepest_sole_mm=max(0.,-float(clip[:,[4,9],14:16].min())*1000.),
+   hip_pitch_near_cap=float((np.abs(post[:,[2,7],16])>=(.98*TORQUE[[3,12]]*f['config'][1])).mean()),
    elbow_deg=m['elbow_bend_deg'],tilt_deg=m['forward_lean_deg'],swing_deg=m['shoulder_range_deg'],
    passed_30=sprint.assess(f)['success'],passed_120=int(m['passed_120']),identical=True)
  return q
@@ -77,7 +79,30 @@ class Guide:
   command=np.clip(-self.gain*(dx+.32*vx),-.138,.138).astype('f')
   self.request.append(command.copy())
   return self.reader(z,last,v,ph,command)
-def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,variation,batch,guide,iterations=16,corrections=5):
+def check_requests(actor,b,demand,servo,reader,guide_reader,gain,timing):
+ # Recompute every input, filtered request and clock from the measured
+ # state and speed demand. Use the original batch shape for exact BLAS sums.
+ assert not b['mode'].any() and not b['impulse'].any()
+ assert np.array_equal(b['desired'][:,0],rest(len(b['state'])))
+ assert np.array_equal(b['phase0'],b['clock'][:,0])
+ assert np.array_equal(b['pace'][:,1:],demand.T)
+ for i,v in enumerate(demand):
+  z=b['state'][:,i];last=b['desired'][:,i];phase=b['clock'][:,i]
+  heading=b['bearing'][:,i+1]
+  if gain:
+   vx=(z[:,:,7]*MASS).sum(1)/MASS.sum()
+   expected=np.clip(-gain*(z[:,0,0]+.32*vx),-.138,.138).astype('f')
+   assert np.array_equal(heading,expected)
+   obs,_=guide_reader(z,last,v,phase,heading)
+  else:
+   assert not heading.any()
+   obs,_=reader(z,last,v,phase,heading)
+  raw=actor.call(obs)
+  assert np.array_equal(raw,b['raw'][:,i+1]),i
+  assert np.array_equal(servo(last,raw),b['desired'][:,i+1]),i
+  assert np.array_equal(phase+np.float32(2*np.pi/30.)*timing(v),b['clock'][:,i+1]),i
+
+def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,variation,batch,guide,iterations=16,corrections=5,proof=False):
  d=Path('evaluation')/name;d.mkdir(exist_ok=False,parents=True)
  actor=load(model)
  assert HULL in ('outer','landing','cast')
@@ -96,6 +121,10 @@ def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,varia
   v=importlib.import_module(style);servo=v.servo;clock=v.freq
   if style in ('relay','velocity','driveout','capacity'):reader=v.observe;guide_reader=reader
  c,s,phase=conditions(n,seed,variation=variation)
+ results.update(model_sha256=hashlib.sha256(Path(model).read_bytes()).hexdigest(),batch=batch,
+                actor_parameters=sum(x.size for x in actor.p),
+                starts_sha256=hashlib.sha256(c.tobytes()+phase.tobytes()).hexdigest(),
+                controller_checked=proof)
  def timing(v):return clock(v)*rate
  for speed in speeds:
   key=f'pace-{round(speed*100):03d}';rows=[];gait=[];best=-1e6;low=1e6
@@ -106,6 +135,7 @@ def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,varia
    controller=Guide(guide,guide_reader)if guide else reader
    b=dash.evaluate(actor,c[j:j+cnt],v,np.zeros_like(v),phase[j:j+cnt],threads,False,servo,controller,timing,iterations=iterations,corrections=corrections)
    if guide:b['bearing'][:,1:]=np.stack(controller.request,axis=1)
+   if proof:check_requests(actor,b,v,servo,reader,guide_reader,guide,timing)
    z=solve(b,threads)
    for i in range(cnt):
     f=episode(b,i);rec=lane(f,z[i],finish,t0)
@@ -128,6 +158,8 @@ def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,varia
    print_stats([q for q in gait if q['passed']],key)
   valid=[i for i in rows if i['passed']]
   summary={k:sum(r[k]for r in rows)for k in ('passed','upright','passed_30','passed_120','identical')}
+  if proof:summary['commands_checked']=n*round(seconds*30)*21
+  summary['solver_steps_checked']=n*round(seconds*30)*4
   summary['in_lane']=sum(r['peak_lateral_m']<=.61 for r in valid)
   summary['valid']={}
   for k in rows[0]:
@@ -149,6 +181,7 @@ def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,varia
 if __name__=='__main__':
  p=argparse.ArgumentParser()
  p.add_argument('model');p.add_argument('name')
+ p.add_argument('--proof',action='store_true')
  p.add_argument('--guide',type=float,default=0.)
  p.add_argument('--n',type=int,default=48);p.add_argument('--seed',type=int,default=937591)
  p.add_argument('--seconds',type=float,default=14.);p.add_argument('--speeds',nargs='+',type=float,default=[2.45,2.85,3.25,3.65,4.05])

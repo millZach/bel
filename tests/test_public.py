@@ -169,6 +169,93 @@ class PublicChecks(unittest.TestCase):
                         self.assertGreater(float(r["metres"]), 8 * .62 * float(r["command"]))
                         self.assertLess(abs(float(r["side"])), .75)
 
+    def test_sprint_capacity(self):
+        import json
+        reports = json.loads((ROOT/"results/capacity.json").read_text(encoding="utf8"))
+        self.assertEqual(6, len(reports))
+        data = rows("capacity")
+        self.assertEqual(len(data), sum(48 * len(r["speeds"]) for r in reports))
+        for group, seed in (("short", 694721), ("hundred", 409273)):
+            tests = [r for r in reports if r["group"] == group]
+            self.assertEqual(["parent","same","wide"], [r["actor"] for r in tests])
+            self.assertEqual([21845, 21845, 43957], [r["actor_parameters"] for r in tests])
+            self.assertEqual({seed}, {r["seed"] for r in tests})
+            self.assertEqual(1, len({r["starts_sha256"] for r in tests}))
+            for case in tests:
+                self.assertEqual(6.45, case["speeds"][0])
+                for speed in case["speeds"]:
+                    trials = [r for r in data if r["group"] == group and r["actor"] == case["actor"]
+                              and float(r["request"]) == speed]
+                    self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+                    for row in trials:
+                        self.assertEqual("True", row["identical"])
+                        self.assertAlmostEqual(float(row["mph"]), 2.236936292*float(row["speed_mps"]), places=6)
+                        lane = int(row["passed"]) and float(row["peak_lateral_m"]) <= .61
+                        self.assertEqual(int(row["lane"]), int(lane))
+                        self.assertGreaterEqual(float(row["hip_pitch_near_cap"]), 0.)
+                        self.assertLessEqual(float(row["hip_pitch_near_cap"]), 1.)
+                        if int(row["passed"]):
+                            self.assertEqual(0, int(row["nonboot_contacts"]))
+                            self.assertGreater(float(row["air_share"]), .095)
+                            self.assertLess(float(row["toe_slip_mps"]), .2)
+                            self.assertGreater(float(row["speed_mps"]), 1.85)
+                            if group == "hundred":
+                                self.assertTrue(0. < float(row["time100_s"]) <= 24.)
+
+    def test_sprint_transfer(self):
+        import json
+        reports = json.loads((ROOT/"results/transfer.json").read_text(encoding="utf8"))
+        self.assertEqual(4, len(reports))
+        data = rows("transfer")
+        self.assertEqual(192, len(data))
+        self.assertEqual(1, len({r["model_sha256"] for r in reports}))
+        for group, seed in (("short", 318723), ("hundred", 783269)):
+            cases = [r for r in reports if r["group"] == group]
+            self.assertEqual(["single","transfer"], [r["actor"] for r in cases])
+            self.assertEqual({seed}, {r["seed"] for r in cases})
+            self.assertEqual(1, len({r["starts_sha256"] for r in cases}))
+            earlier = {}
+            for case in cases:
+                self.assertEqual(bool(case["runner_sha256"]), case["actor"] == "transfer")
+                trials = [r for r in data if r["group"] == group and r["actor"] == case["actor"]]
+                self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+                for row in trials:
+                    self.assertEqual("True", row["identical"])
+                    ident = int(row["id"])
+                    self.assertEqual(ident%2, int(row["side"]))
+                    early = [row[k] for k in ("release_ms","front_ms","rear_ms","lean_150_400ms","first_second_m")]
+                    self.assertEqual(early, earlier.setdefault(ident, early))
+                    lifted, last = float(row["release_ms"]), float(row["last_hand_contact_ms"])
+                    self.assertEqual(int(row["hand_returned"]), int(last > lifted))
+                    if last > 235:
+                        self.assertEqual("0", row["good"])
+                    self.assertEqual(int(row["good"]), int(row["lane"]) * int(row["clean"]))
+                    if int(row["good"]):
+                        self.assertEqual("1", row["four"])
+                        self.assertEqual("1", row["rear_first"])
+                        self.assertLess(float(row["rear_ms"]), float(row["front_ms"]))
+                        self.assertGreater(float(row["flight"]), .095)
+                        self.assertLessEqual(float(row["lateral_m"]), .61)
+                        if group == "hundred":
+                            self.assertTrue(0. < float(row["time100_s"]) <= 23.)
+
+    def test_highlight_index(self):
+        def read_plan(name):
+            path = ROOT/"plans"/(name+".txt")
+            return [line.split("|") for line in path.read_text(encoding="utf8").splitlines() if line.strip()]
+        runs = read_plan("training")
+        order = [r[1] for r in runs]
+        self.assertEqual(len(order), len(set(order)))
+        self.assertEqual(list(range(1, len(order)+1)), [int(r[0].split("-")[0]) for r in runs])
+        for volume, selected in (("volume1", order[:17]), ("volume2", order[17:])):
+            clips = read_plan(volume)
+            self.assertEqual(selected, list(dict.fromkeys(x[0] for x in clips)))
+            self.assertEqual(len(clips), len({tuple(x[:3]) for x in clips}))
+            for run, camera, trial, skip, size, title, caption, angle in clips:
+                self.assertTrue(0 <= int(camera) < 6 and int(trial) >= 1)
+                self.assertTrue(int(skip) >= 0 and int(size) >= 1)
+                self.assertTrue(title and caption and math.isfinite(float(angle)))
+
     def test_first_volume(self):
         data = rows("first-17")
         self.assertEqual(list(range(1,18)), [int(r["chapter"]) for r in data])

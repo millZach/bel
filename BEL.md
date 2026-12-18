@@ -182,6 +182,49 @@ The original retrained actor and the recurrent one both passed 91 cases, both mi
 
 Each attempt started once. We reconstructed the sensor readings, state updates and all 12,096,000 requested motor angles. Replaying the inputs and floor history in fresh worlds reproduced the stored poses over 2,304,000 solver steps. Direction recall remains a distinct test with [288 cue trials](results/recall.csv) and frozen navigation weights.
 
+### 25–26 · Does a larger network sprint faster?
+
+We continued the upright runner from update 1400 of run 20. Run 25 kept the original 96 and 80 hidden units. Run 26 expanded the layers to 160 and 128. That raised the actor from 21,845 to 43,957 parameters. Both started with the parent's weights and behavior. The widest initial difference on 512 test observations was under 0.000001 in raw controller output. The 20,225-parameter critic, 21 motors, 30 Hz control loop and contact model were the same.
+
+Each run used seed 61739, 192 worlds, 1,000 updates of 36 decisions and a 32/7 solve on the landing build. The 6,912,000 decisions per run yielded 28,883 completed episodes in run 25 and 29,068 in run 26. The validation scores picked updates 920 and 840. The [frozen settings and digests](results/capacity.json) cover the independent 224/22 tests. Each row has 48 short trials and 48 different distance trials. Mean speeds and times below include the in-lane passes only.
+
+| Upright runner | Request | Short passes | Sustained mph | 100 m passes | Mean 100 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Parent | 6.45 m/s | 46/48 | 14.12 | 46/48 | 17.73 s |
+| More practice | 6.45 m/s | 42/48 | 15.31 | 42/48 | 16.49 s |
+| More practice, wider | 6.45 m/s | 38/48 | 15.24 | 39/48 | 16.65 s |
+| More practice | 7.50 m/s | **46/48** | **15.42** | **46/48** | **16.39 s** |
+| More practice, wider | 7.50 m/s | 43/48 | 15.47 | 43/48 | 16.50 s |
+
+At the higher request the wider runner completed the gait in 46 short trials, but three left the lane. Keeping the original width gave the better result under the 46-pass rule. Including failures, the two short-test means were 15.17 mph at the original width and 14.91 mph at the larger width. The faster request also changes the cadence input. Neither a larger network nor a larger request promises more speed.
+
+Hip pitch was at or above 98% of its torque cap for 73.1% of sampled hip readings in the original-width 7.50 m/s passes. That suggests a physical constraint worth investigating. We have [480 outcomes](results/capacity.csv) and only one training seed per width. The result does not establish a general limit on network capacity.
+
+### The four-point start meets the faster runner
+
+The low start still uses run 21, update 760, through the first 1.55 seconds. We then blend its raw outputs with run 25 over 1.50 seconds. The same scalar applies to the whole body before servo filtering. Both networks see the same sensors and clock. The stance is a supplied initial condition. The physical release and every subsequent step are under motor control.
+
+| Four-point start | Request | Short passes | Sustained mph | 100 m passes | Mean 100 m |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Start controller throughout | 6.45 m/s | 48/48 | 13.21 | 48/48 | 17.77 s |
+| Transfer to run 25 | 7.50 m/s | 45/48 | 15.34 | 48/48 | 15.71 s |
+
+The first-second distance and release matched within every pair. The short tests use seed 318723. Three of the faster runs fell and returned a hand to the ground. Their first release and subsequent contacts are recorded separately. This misses the repeatability threshold by one trial. The 100 m tests use a separate seed, 783269. Every transfer finished in lane in 15.34–16.21 seconds. The mean absolute step-time difference in those finishes was 5.17 ms.
+
+We changed both the controller and the final speed request. The [192 trial records](results/transfer.csv) measure the combination. The [four configuration records](results/transfer.json) identify the checkpoints, starts and replay counts. We checked 2,177,280 moving joint requests and 430,848 solver steps including the holds.
+
+### Reading the 30-second progress film
+
+The opening shows the first 40 decisions in world 001 of the verified reconstruction of run 01. The next cut is a separate fall with an untrained network. Exploration noise enters after the raw output in those two shots. The remaining cuts show frozen policies at successive milestones. The shove, fall and return to walking in the middle are one continuous attempt. Several separately trained controllers contribute across the edit.
+
+Each dot belongs to one real input, hidden unit or motor output. Its light depends on signal magnitude and change at 30 Hz. For the first three layers we show the root mean square of the two reflected sensor passes. At the output we undo the reflection and average the two predictions, as the controller does. The curves highlight a subset of the strongest weighted contributions. Position and color distinguish layers. Bel uses continuous activations.
+
+The knee traces are the filtered angle requests in degrees. The small circles show actual boot support. The two displays can disagree when a motor asks for motion that contact or a torque limit prevents. Speed uses center-of-mass travel over the preceding second or the available fraction since release.
+
+There are 863 active frames. The other 37 contain a 15-frame settling interval after impact and 22 samples of the supplied start stance, including the initial placement. For 45 frames of the start both actors are active. Their displays use the same blend coefficient as the control loop. The closing shot skips ahead in the same race. Its 15.94 s time is the first trial of the new distance group, measured from release to 100 m of center-of-mass travel. The group mean was 15.71 s.
+
+The [trace extractor](tools/milestone_trace.py) regenerates sensor views, policy outputs and target angles from the saved runs. The [film checks](tests/milestones_check.py) verify the layers, cut order, contact sounds, time and frame hashes against those private recordings. Presentation code never supplies motion to the physics tests.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

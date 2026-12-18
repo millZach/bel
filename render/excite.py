@@ -28,8 +28,9 @@ def clouds(n,k):
  xx=np.cos(theta)*r;yy=np.sin(theta)*r
  return np.stack((xx,yy,np.sin(j*.63+k*.79)*.38+.62*(r-.4)),1)
 class Dense:
- def __init__(self,trace='takes/brain-baseline.npz'):
-  f=dict(np.load(trace));self.src=str(f['source']);self.data=dict(np.load(self.src))
+ def __init__(self,trace='takes/brain-baseline.npz',*,signals=None):
+  f=dict(np.load(trace)) if signals is None else signals
+  self.src=str(f['source']);self.data=dict(np.load(self.src))
   self.net=load(str(f['policy']));self.layers=[f['layer'+str(j)]for j in range(4)]
   self.combined=f['combined'];self.setpoints=np.degrees(f['desired'][:,[3,6,7]])
   self.sizes=self.net.dims;self.banks=[clouds(n,i)for i,n in enumerate(self.sizes)]

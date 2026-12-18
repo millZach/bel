@@ -86,13 +86,17 @@ def summary(manifest,verify=False,strict=False,vol=None):
     decisions=sum(r['decisions']for r in records),mp4_count=complete,bytes=sum(r['bytes']for r in files),chapters=records)
  heading=['# '+title,'',f'**{len(records)} runs  ·  {clock(total)} at real speed  ·  {len(trials):,} recorded attempts**','',
   '[Watch the first 17 runs in 57 seconds](../bel-progress.mp4)  |  [Find an attempt](attempts.csv)  |  [Recording details](coverage.json)','']
+ if (out.parent/'bel-30.mp4').is_file() and len(records)>=25:
+  heading.extend(['[Bel in 30 seconds](../bel-30.mp4) · First falls to the 100 m finish, with the active network alongside',''])
+ if (out.parent/'bel-progress-2.mp4').is_file() and len(records)>17:
+  heading.extend(['[Watch the second volume](../bel-progress-2.mp4) · Landings, speed, control and new surfaces',''])
  if complete:
   heading.extend([f'[Play all {complete} available chapters](Bel.m3u8)  |  [Jump points](bookmarks.csv)',''])
  heading+=['Each chapter follows the same six simulation worlds from the start of a run to its end. They are drawn side by side at 30 frames per second. One view represents one robot. A new attempt begins when its counter advances. The first few frames after a reset carry a mint marker. The diagrams use the actual body transforms. Boot contact is mint and other contact is orange.','',
   f'The logs cover {episodes:,} completed training attempts across all parallel worlds. Footage covers six of the 192 worlds in each walking and running experiment and six of the 96 in each aerial experiment. Partial attempts at the end of a recording are included. The recorded footage amounts to {clock(6*total)} when each world is counted separately.','',
   'Chapters 1 and 2 are exact seed reconstructions. The original counters, validation results and the full contents of all 49 checkpoints matched, excluding elapsed time and throughput. Later chapters were captured during training. Each chunk has a SHA-256 digest.','',
   '## Where to start','',*marks,
-  '* The highlights include a separate, more precise sprint test at 00:52. The raw archive preserves the training behavior before that retest.',
+  '* The first volume includes a separate, more precise sprint test at 00:52. The raw archive preserves the training behavior before that retest.',
   '* Each MP4 has chapter markers for training updates. Markers for featured attempts name the world and trial. In a compatible player, use the chapter menu to find the same attempts that appear in the highlights.',
   '* Timecodes use hours, minutes, seconds and a two-digit frame number at 30 fps. Frame 00 starts each second. Trial numbers start afresh in each world.',
   '* In the attempt table, body_contact and recovered_at count frames from the start of that attempt. A value of -1 means the event was absent. The following timecode columns give the playback position in the whole video. The last trial for a given world can be incomplete.',
@@ -100,7 +104,7 @@ def summary(manifest,verify=False,strict=False,vol=None):
   '* Prior trials counts completed episodes across all worlds before the current training update. The progress bar tracks training updates.','',
   '## All recordings','',
   '| Run | Chapter | Experiment | Time | Attempts | Source index |','| --- | --- | --- | ---: | ---: | --- |',*labels,'',
-  'Use the chapter title to open a completed video. The final column links to the index of the original motion samples. The continuous videos are silent so several hours of footsteps do not obscure the training changes. The short film has a synthesized soundtrack.','']
+  'Use the chapter title to open a completed video. The final column links to the index of the original motion samples. The continuous videos are silent so several hours of footsteps do not obscure the training changes. The highlights have a synthesized soundtrack.','']
  (out/'README.md').write_text('\n'.join(heading),encoding='utf8')
  if complete:(out/'Bel.m3u8').write_text('\n'.join(playlist)+'\n',encoding='utf8')
  (out/'coverage.json').write_text(json.dumps(coverage,indent=1,ensure_ascii=False)+'\n',encoding='utf8')
