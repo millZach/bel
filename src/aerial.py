@@ -9,6 +9,7 @@ def args():
  p.add_argument('--base',default='runs/walk01/best.npz')
  p.add_argument('--seed',type=int,required=True);p.add_argument('--n',type=int,default=96);p.add_argument('--h',type=int,default=91)
  p.add_argument('--updates',type=int,default=380);p.add_argument('--sigma',type=float,default=.46);p.add_argument('--threads',type=int,default=6)
+ p.add_argument('--iterations',type=int,default=16);p.add_argument('--corrections',type=int,default=5)
  p.add_argument('--init');p.add_argument('--level',type=float,default=0.)
  p.add_argument('--units',type=int,default=12);p.add_argument('--width',type=float,default=.086);p.add_argument('--span',type=float,default=1.48)
  p.add_argument('--feedback',type=float,default=.23);p.add_argument('--blend',type=float,default=.61)
@@ -31,7 +32,7 @@ def main():
  t0=time.time();history=[];episodes=0;checkpoint=d/'best.npz';columns=[]
  print('AERIAL',task,HULL,n,'policies per batch',net.ndim,'weights',net.base)
  net.save(d/'0000.npz',center,task=task,update=0,steps=0,**es.pack())
- with Batch(n,a.threads,16,5)as b, Batch(34,min(a.threads,4),16,5)as val,(d/'history.csv').open('w',newline='',buffering=1)as fp,(d/'validation.csv').open('w',newline='',buffering=1)as vf:
+ with Batch(n,a.threads,a.iterations,a.corrections)as b, Batch(34,min(a.threads,4),a.iterations,a.corrections)as val,(d/'history.csv').open('w',newline='',buffering=1)as fp,(d/'validation.csv').open('w',newline='',buffering=1)as vf:
   writer=csv.writer(fp);vr=csv.writer(vf)
   vr.writerow(['update','id','quality','mean_score','nominal_success','success','feet','stable','body','mean_turn','mean_height','mean_time','max_gap_mm'])
   for it in range(1,a.updates+1):

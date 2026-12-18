@@ -24,6 +24,9 @@ def check(run):
   assert np.array_equal(trial+np.cumsum(cut,0),tr)
   assert np.array_equal(frame,np.where(cut,1,np.vstack((local,frame[:-1]))+1))
   assert np.isfinite(f['state']).all() and np.isfinite(f['desired']).all()
+  if info.get('body')=='grip':
+   mu=f['floor_friction']
+   assert mu.shape==(b-a,n) and np.isfinite(mu).all() and (mu>=0.).all()
   trial=tr[-1];local=frame[-1];last=b
  assert expected==last,(expected,last)
  note=dict(cameras=n,per_camera=last,fps=info['fps'],sampled_trials=trial.tolist(),verified_checksums=True,
@@ -45,6 +48,8 @@ def take(run,lane,tr,path):
  clip={k:np.concatenate([x[k]for x in chunks])for k in chunks[0]}
  assert clip['start'][0] and clip['start'].sum()==1
  clip['source']=run;clip['lane']=info['lanes'][lane]
+ clip['settings']=np.array(info.get('settings',[30,120,16,5]),int)
+ clip['geometry']=info.get('body','stride')
  clip['update']=clip['at']//info['update_steps']+1
  from env import sense
  clip['info']=sense(clip['state'],clip['desired'],0.,0.)[1]

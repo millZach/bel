@@ -26,7 +26,8 @@ This evaluates one control decision. The [full simulation](docs/simulation.md) a
 | --- | --- | --- |
 | Walk after an unexpected 32 N·s shove | 94 of 96 starts | [All 1,536 paired shove trials](results/balance.csv) |
 | U-turn, changing speed, stopping and restarting | 48 of 48 per profile | [Before and after](results/steering.csv) |
-| Fitted-body sprint | 48 of 48 in lane, mean 10.72 mph | [Step timing and speed](results/sprint.csv) |
+| First fitted-body sprint | 48 of 48 in lane, mean 10.72 mph | [Step timing and speed](results/sprint.csv) |
+| Four-point track start with revised contact prediction | 48 of 48 fresh 100 m finishes in lane, mean 17.83 s | [Starts and finishes](results/starts.csv) |
 
 The most useful failure so far was a visible limp. Increasing the solver iterations changed the timing even with frozen weights. Additional training improved heel recovery and arm drive. The revised sprint has a mean absolute gap of 3.13 ms between left and right step durations. The [notebook](BEL.md) describes the controls, remaining failures and the separate FlyWire experiment.
 

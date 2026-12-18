@@ -33,7 +33,7 @@ def fetch(x):
  req={k:np.concatenate([p[k]for p in pieces])for k in pieces[0]}
  assert len(req['state'])==length and np.all(req['trial'][:,lane]==tr)
  featured=dict((k,v[:,lane])for k,v in req.items())
- featured.update(source=run,lane=info['lanes'][lane],at=np.arange(a,b),geometry=HULL)
+ featured.update(source=run,lane=info['lanes'][lane],at=np.arange(a,b),geometry=HULL,settings=np.array(info.get('settings',[30,120,16,5]),int))
  replay(featured)
  source=Path('takes/chronicle')/f'{run}-{lane}-{tr}.npz'
  source.parent.mkdir(exist_ok=True,parents=True)

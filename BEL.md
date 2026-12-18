@@ -104,6 +104,68 @@ The first attempt to link a walk, sprint, slowdown, stop and restart exposed a n
 
 We are testing falls from both directions, uneven surfaces, gentler jump landings and a complete standing backflip. Keep the physical criteria fixed before comparing networks. Flight with an original propulsion suit is a later idea. It has no results yet.
 
+## Volume 2 · Starts, speed and contact
+
+### 18–19 · A backflip can fool a score
+
+We kept the walking actor underneath the seven-channel aerial network. Run 18 used 96 worlds, seed 92371, 620 updates, 16/5 solver iterations and a 1.46 s input window. It explored 59,520 attempts. On close inspection, the boots left the ground briefly before the decisive push. This made a reported standing launch questionable. Run 19 started over from the walking actor with 48/9 iterations, a 1.56 s window and seed 71309. The 96 worlds completed 72,960 attempts in 760 updates.
+
+A development retest of update 560 turned roughly 334° in flight and 355° overall. Bel touched down on his toes, bounced and held a precarious stance. Only three of 32 perturbed starts passed the rotation and support checks. None passed the cleaner landing test without a bounce. The trajectory is a useful failure. The original film's hand-authored flip remains separate.
+
+### 20 · How fast is Bel?
+
+An earlier checkpoint of the original sprint series, relay update 1160, held 12.22 mph for ten seconds on all 48 starts. At the more aggressive request, only 39 passed. The 46 clean 100 m finishes at the dependable setting averaged 20.23 s. These starts were upright.
+
+Run 20 started from that checkpoint. The actor still has 21,845 parameters. Seed 83215, 192 worlds, 36 decisions per update, 1,480 updates, 32/7 solver iterations and 40,893 completed attempts. We raised the requests, rewarded velocity and airborne strides, and kept the same body, torque limits and free pelvis. Development validation picked update 1400.
+
+On 48 starts from seed 937591 the frozen actor covered the measured ten seconds at a mean **14.10 mph**. All 48 stayed in lane. We timed from 6.6 s through 16.6 s, measured forward displacement of the center of mass and solved every command again at 120 Hz. A separate 100 m group from seed 64893 yielded 47 clean finishes, a 17.78 s mean and a 17.40 s best. The higher speed exposed a contact issue described below. These values belong to the earlier collision settings.
+
+In the [clock test](results/pace.csv) we changed the same actor from 30 to 60 decisions per second, preserving the command filter's decay per unit time. The faster clock reached 14.38 mph across 47 successful runs. Only 46 stayed in lane. At 30 Hz the forward/backward hip motors were at or above 98% of their limits on about 60% of the measured solver samples. At 60 Hz they were still there 58% of the time. The [per-axis report](results/motors.csv) suggests the hip actuators are worth watching. It cannot identify a hard speed ceiling or prove a larger network would help.
+
+### 21 · From four points to the first stride
+
+The upright policy began at walking pace. We now solve one stationary placement with staggered boots and two distal forearm supports. The hips sit just above the shoulder pivots. No initial velocity, push or launch mechanism. After a 0.7 s hold, the network produces all 21 setpoints. One sensor indicates how recently the start signal occurred. During the first 0.9 s that signal fades to zero. The boots and arms support Bel against gravity throughout the hold. Fingers and wrist mounts are visual. The filmed fingers close as the forearms leave the ground.
+
+Run 21 used velocity update 640 as its parent because it transferred to the new stance more reliably than several later snapshots. Seed 31821, 192 worlds, 36 decisions per update, 1,320 updates, 32/7 iterations. We archived 61,318 completed attempts and selected update 760 by development validation. Testing used 224/22 iterations. A limited heading request depends on lateral position and velocity. It exerts no force.
+
+| Four-point trial group | Clean short runs | In-lane 100 m finishes | Mean clean 100 m |
+| --- | ---: | ---: | ---: |
+| Earlier solver, original starts | 44/48 | 45/48 | 17.66 s |
+| Revised contacts, same starts | 48/48 | 48/48 | 17.73 s |
+| Revised contacts, fresh starts | 48/48 | 48/48 | **17.83 s** |
+
+The earlier solver looked ahead only 4.5 mm for approaching contacts. A shoe moving downward at 4 m/s can travel 33 mm in one solver step. One filmed retest showed almost 50 mm of temporary penetration. We tested swept collision and an increased speculative distance. The latter worked better in the development tests. The landing build anticipates up to 46 mm and excludes a speculative contact from the support flag when the body's lower bound is more than 2.5 mm above the plane. Motor replay and scoring use that same build. The selected fresh retest had a maximum visual overlap of 3.2 mm at placement and less than a millimeter during the subsequent run. We kept the earlier results. Different collision settings matter when comparing speeds.
+
+On the fresh short runs Bel averaged 2.14 m in the first second and 13.19 mph in the timed section. The rear foot left after about 32 ms on average, the lead foot after 244 ms. The mean absolute right/left step gap was 2.84 ms. The [288 individual trials](results/starts.csv) include every start and both lead sides. The 100 m race clock starts at the release signal and ends at 100 m of center-of-mass travel.
+
+### 22 · What can Bel remember?
+
+The first walker reads a single sensor packet at a time. Its weights keep the results of training. The packet also contains physical traces of earlier decisions, such as joint rates and the last servo requests. The controller has no separately learned state that carries forward between decisions.
+
+For the memory test, a small gated recurrent layer runs next to that same dense walker. The layer has 16 state values per view of the body and 4,976 extra weights including biases. Both mirrored views share those weights and hold separate state. Each new attempt clears its own state. Training differentiates through sequences of 36 decisions, masking the ends of individual attempts. Tests compare single decisions with batched sequences, check the gradients numerically and verify that old inputs have no influence across a reset.
+
+Run 22 began with the walking checkpoint. Seed 48817, 192 worlds, 680 updates, 36 decisions, 16/5 iterations, 4,700,160 decisions and 23,403 completed episodes. The simulator changes the floor material twice during a test without announcing the change to the learner. Every recording stores the actual material and the motor command. The walking observations never receive the coefficient. A separate replay of a filmed 228-frame training attempt matched throughout.
+
+A 16-trial development test at the lowest grip produced 2 successful walks with the original controller, 15 after recurrent training, and 15 when we cleared the trained memory before every decision. More practice with slippery surfaces may explain the improvement. This small test cannot attribute the gain to recurrence.
+
+### A controlled memory check · Remembering a turn
+
+To isolate memory from balance we trained another instance of the 16-value cell on one bit of information. Its only job is to retain a direction. This was a supervised exercise with 240 batches of 16 prompts, seed 2719, and sequences up to 149 decisions. The frozen steering network from run 09 still chooses all 21 motor requests. The grip-trained policy did not learn this behavior.
+
+For each of 24 starting conditions we gave the cell either a left or right signal for 0.2 s. All later inputs to the cell were zero. Bel walked straight until a common go signal arrived after 0.5, 3 or 10 seconds of silence. The readout set a heading demand that increased gradually. No cue direction was sent to the walking controller during the delay. An independent replay checked every stored pose, and the opposite-cue pairs matched exactly up to the go signal.
+
+| Silent delay | Memory kept | Cleared at the end of the cue | Correct in both directions with memory |
+| --- | ---: | ---: | ---: |
+| 0.5 s | 48/48 | 24/48 | 24/24 pairs |
+| 3 s | 48/48 | 24/48 | 24/24 pairs |
+| 10 s | 48/48 | 24/48 | 24/24 pairs |
+
+When erased, both cues led to identical motion. Bel turned left regardless of the earlier instruction. He could retain the one trained direction for longer than the training sequences. This check says nothing about remembering a route, learning new tasks during playback or general intelligence.
+
+### Ideas for later
+
+A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.
+
 ## How to extend this log
 
 For each new run record its goal, parent checkpoint, seed, world count, solver settings, attempted changes and observed failure. Give the number of trials and the number that passed. Separate development results from the next independent test. Save one ordinary trial, a miss when available and the weight digest. Record which footage came from training, which was replayed, and whether it used a different collision model.

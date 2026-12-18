@@ -9,7 +9,7 @@ The test system uses 64-bit Linux, an x86-64 CPU with AVX2 and FMA, g++ with C++
 ```bash
 export PYTHONPATH=src:tests
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
-unset FL_TRACK FL_ARMOR
+unset FL_TRACK FL_ARMOR FL_LAND FL_CAST FL_GRIP
 mkdir -p checks logs runs
 bash build.sh
 FL_ARMOR=1 bash build.sh
@@ -59,6 +59,51 @@ python3 -B render/training.py local-smoke checks/floor.mp4 "First steps" "Six wo
 ```
 
 The recording stores transforms immediately after each motor interval and before any reset. The mint line marks a fresh episode. A steady boot highlight represents contact. The training display shows the episode count through the previous completed update. The original session identifiers in `plans/` describe an existing archive and require its underlying files.
+
+## Targeted tests for the new builds
+
+The landing and cast builds share the fitted collision geometry. They compare speculative contacts with a swept boot collision test. The grip build uses the original walking body with a changeable floor. Set only the flag for the requested build.
+
+```bash
+FL_LAND=1 bash build.sh
+FL_CAST=1 bash build.sh
+FL_GRIP=1 bash build.sh
+FL_GRIP=1 python3 -B tests/memory_checks.py
+```
+
+For a small training exercise, compare recurrent and zero-carry heads from the same initialization. These commands do not require a private checkpoint. The short training budget exercises file formats and gradient flow. It cannot reproduce the published full-training scores.
+
+```bash
+for head in trace instant
+do
+  FL_GRIP=1 FL_PACK=1 python3 -B src/record.py traction "local-$head" \
+    --controller "$head" --n 24 --h 36 --duration 244 --batch 432 \
+    --threads 1 --updates 2 --seed 48817 --std .257 --endstd .107
+done
+FL_GRIP=1 python3 -B tools/read_camera.py local-trace --take 0 1 checks/trace.npz
+FL_GRIP=1 python3 -B tests/camera.py checks/trace.npz
+FL_GRIP=1 python3 -B tests/traction_test.py local-grip \
+  trace=runs/local-trace/best.npz trace-clear=runs/local-trace/best.npz \
+  instant=runs/local-instant/best.npz --threads 1 --n 4 --batch 4 --scenes dry slick
+```
+
+To repeat the direction exercise, train a navigation actor first or use one you already trained. The stand-alone memory fit records every cue, hidden state and output. The steering test uses that cell and the frozen navigation actor.
+
+```bash
+python3 -B src/recall.py checks/recall-learning
+python3 -B tests/recall_test.py recall --nav runs/nav01/best.npz
+python3 -B tools/recall_view.py
+```
+
+The two actor examples in this repository reproduce the first walk and first fitted sprint. Later experiments use their own training checkpoints. The following examples assume those local run directories exist. An experiment must have its original configuration, including the same solver build. Fresh repeats can diverge across machines and libraries.
+
+```bash
+FL_ARMOR=1 python3 -B tests/bandwidth.py runs/velocity01/1400.npz clock-repeat
+FL_LAND=1 python3 -B tests/starts.py runs/start01/0760.npz blocks-repeat \
+  --top 6.45 --gain .33 --seed 136839
+FL_LAND=1 python3 -B tests/starts.py runs/start01/0760.npz race-repeat \
+  --top 6.45 --gain .33 --seed 341187 --seconds 23 --finish
+```
 
 ## Data and assets
 

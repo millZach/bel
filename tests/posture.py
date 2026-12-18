@@ -23,7 +23,7 @@ def motion(path,worlds=None):
  d=dict(np.load(path));a=load(str(d['model']))
  z=d['state'];v=d['pace'][1:];last=d['desired'][:-1]
  o,_=observe(z[:-1],last,v,d['clock'][:-1])
- if str(d.get('style',''))=='relay':
+ if str(d.get('style','')) in ('relay','velocity','driveout','capacity'):
   import relay
   from trackmeet import Guide
   control=Guide(float(d.get('guide',0)),relay.observe)

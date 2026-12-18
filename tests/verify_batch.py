@@ -12,6 +12,7 @@ def solve(batch,threads=4):
   if 'terrain' in batch:b.terrain(batch['terrain'])
   out[:,0]=b.reset(batch['config'],batch['desired'][:,0])
   for j in range(1,frames):
+   if 'floor_friction' in batch:b.traction(batch['floor_friction'][:,j])
    for k in range(sub):
     out[:,(j-1)*sub+k+1]=b.advance(batch['desired'][:,j],batch['impulse'][:,j]if not k else None,ticks=1)
  if not np.array_equal(out[:,::sub],batch['state']):

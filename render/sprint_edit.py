@@ -24,7 +24,7 @@ def caption(img,r,t,n,title,style=True):
  caps(d,(75,90),'FIRST LIGHT    /    BEL',21,TEAL,1.8)
  if t<73:
   a=layer.copy();p=ImageDraw.Draw(a)
-  write(p,(72,171),'Sprint',63,BONE,615)
+  write(p,(72,171),title,63,BONE,615)
   write(p,(76,219),'Neural control  /  21 motor axes',27,BONE,480)
   layer=blend(layer,a,easing((74-t)/14.));d=ImageDraw.Draw(layer)
  if t>18:

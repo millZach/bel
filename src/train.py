@@ -30,17 +30,19 @@ def validate(actor,episodes=18,seconds=6.,seed=500,stage=.5):
   return [alive.mean(),dist.mean(),side.mean(),landed.mean(),double.sum()/max(1,count.sum()),lift.sum()/max(1,count.sum()),score.mean()]
 valid_columns='standing distance lateral steps double_support lift return'
 def rating(res):return res[-1]+2*res[0]+res[3]*.3
-def main():
+def main(extend=None,make_agent=None):
  p=argparse.ArgumentParser()
  p.add_argument('run');p.add_argument('--n',type=int,default=192);p.add_argument('--h',type=int,default=36)
  p.add_argument('--threads',type=int,default=6);p.add_argument('--epochs',type=int,default=4);p.add_argument('--batch',type=int,default=768)
  p.add_argument('--updates',type=int,default=720);p.add_argument('--seed',type=int,default=284);p.add_argument('--init');p.add_argument('--level',type=float,default=0.)
  p.add_argument('--std',type=float,default=.46);p.add_argument('--endstd',type=float,default=.215);p.add_argument('--validate',type=int,default=40);p.add_argument('--duration',type=int,default=180)
  p.add_argument('--gamma',type=float,default=.983);p.add_argument('--lam',type=float,default=.942)
+ if extend is not None:extend(p)
  args=p.parse_args();n=args.n;h=args.h
  dest=ROOT/'runs'/args.run;dest.mkdir(parents=True,exist_ok=False)
  (dest/'config.json').write_text(json.dumps(vars(args),indent=2)+'\n')
- rng=np.random.default_rng(args.seed);a=Agent(args.seed)
+ rng=np.random.default_rng(args.seed);a=Agent(args.seed) if make_agent is None else make_agent(args)
+ sequence=hasattr(a,'begin_sequence')
  if args.init:a.restore(args.init,False)
  env=Walk(n,args.seed+9,args.threads,args.duration)
  x=env.observe();episodes=0;window=[];t0=time.time();best=-1e9
@@ -56,9 +58,11 @@ def main():
   sigma=args.std+(args.endstd-args.std)*min(1.,it/(args.updates*.96))
   env.level=level;sd=sd0*sigma
   stats=[]
+  if sequence:a.begin_sequence(n)
   for t in range(h):
-   X[t]=x;M[t]=a.a.call(x);A[t]=M[t]+sd*rng.standard_normal(M[t].shape,dtype='f')
+   X[t]=x;M[t]=a.decide(x) if sequence else a.a.call(x);A[t]=M[t]+sd*rng.standard_normal(M[t].shape,dtype='f')
    x,R[t],D[t],numbers=env.step(A[t])
+   if sequence:a.reset_finished(D[t])
    stats.append(numbers)
   metrics=a.update(roll,x,sd,args.epochs,args.batch,args.gamma,args.lam)
   st=np.array(stats);ec=int(st[:,0].sum());episodes+=ec;step=it*n*h;total=time.time()-t0

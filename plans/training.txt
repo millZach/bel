@@ -15,3 +15,8 @@
 15-stride|stride01|Arm drive|Forearm flexion and opposite swing
 16-power|power01|Push-off|Learning a faster sprint
 17-relay|relay01|Sprint|Heel recovery and hand clearance
+18-rotate|flip02|Backward rotation|Learning to tuck and turn
+19-takeoff|flip03|Standing flip|Learning one takeoff from rest
+20-velocity|velocity01|Top speed|Sustaining pace at higher requests
+21-start|start01|Track start|Four supports and a low first step
+22-trace|trace01|Memory|Adapting to unannounced changes in grip

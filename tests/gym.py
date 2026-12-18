@@ -36,11 +36,16 @@ def detail(f,task,z=None):
  line=.5*(z[:,5,:3]+z[:,10,:3]-z[:,4,:3]-z[:,9,:3])
  body_line=np.rad2deg(np.unwrap(np.arctan2(line[:,1],line[:,2])))
  touch=np.flatnonzero(g[:off].any(1))
- launch_gaps=(~g[touch[0]:off].any(1)) if len(touch) else np.empty(0,bool)
+ launch_gaps=~g[1:off].any(1)
+ later=(~g[on:].any(1))&(~other[on:])
  q.update(peak_landing_bw=float(force[after].max(initial=0)),takeoff_peak_bw=float(force[:off].max(initial=0)),
    landing_flex_m=float(rg[on,2]-rg[on:on+48,2].min()),
    boots_below_shoulder_m=float(line[on,2]),whole_body_turn_deg=float(body_line[on]-body_line[at]),
    other_air_seconds_before=float(launch_gaps.sum()/120.),
+   first_support_s=float(touch[0]/120.) if len(touch) else None,
+   secondary_air_s=float(later.sum()/120.),
+   longest_second_flight_s=float(longest(later[None,:])[2][0]/120.),
+   max_height_before_m=float(z[1:off,[4,9],14:16].min((1,2)).max(initial=0)),
    landing_velocity_mps=float(vz[max(0,on-1)]),
    landing_impulse_50ms_bw_s=float(force[max(0,on-1):on+5].sum()/120.))
 

@@ -78,6 +78,9 @@ class Net:
   if optim:self.it=int(src[key+'iter'])
 def load(path):
  with np.load(path) as src:
+  if 'memory_version' in src:
+   from memory import Actor
+   return Actor.read(src)
   if 'fw_version' in src:
    from nerve import Fly
    return Fly.read(src)

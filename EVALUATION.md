@@ -19,3 +19,23 @@ Three additional tests on the unpushed trials intervene on the selected controll
 Train and report this separately. A single placement begins each eleven-second trial. A shove at two seconds points forward or backward within 16°, with strength ranging from 85.54 to 96.46 N·s. Use 96 trials for each direction with seed 839527. Score actual pelvis or torso contact, a return to stable support, a transition to the walking controller and a further 75 cm with at least two alternating strides and no second body impact. The final half-second must be upright. Record the brief settling rule and exact switching thresholds. A training reset can never earn recovery credit.
 
 `stride` is the original capsule and box body. `outer` substitutes hulls taken from the helmet and chest plating. Each run records which one it uses. These are tests in a simulated body with assumed inertial, motor and contact parameters. They give no hardware guarantee.
+
+## Four-point release and sprint
+
+Static placement has zero linear and angular velocity. Both supported forearm ends and both boots must be on the ground throughout the last 28 solver samples of the 0.7 s wait. The measured hip pivot must be above both shoulders. Ankle stagger must exceed 35 cm, with less than 2 mm of center-of-mass drift. Start the clock at release. No external impulse or other placement is allowed.
+
+The final hand contact must end within 28 ticks of release, without another body contact. The lead boot must support Bel at least three ticks longer than the rear boot, then release within 47 ticks. Count a landing only after at least five ticks of swing, more than 12 mm clearance and four sustained contact samples. The back foot must land first, within 75 ticks, followed by the other foot. Mean torso pitch between 150 and 400 ms must be 25–86° forward, with more than 1.15 m of progress in one second.
+
+The running checks resume 0.8 s after release and measure pace from 3 s. Require alternating ground strikes, unsupported flight, no later non-boot contact, a median contact speed under 0.2 m/s, motor torques within 0.02 N·m of their caps, and an active final 1.5 s. The pelvis must stay within 61 cm of the centerline. The short test runs 13 s. In the 100 m test, interpolate the crossing between consecutive center-of-mass samples. Record every failure even when the finish time is absent.
+
+Use 48 starts per group, alternating the lead leg. The first short and distance seeds are 126553 and 405811. The next short and distance seeds are 136839 and 341187. Keep all four cohorts separate. The earlier version uses the outer geometry with a 4.5 mm prediction distance. The landing build uses the same geometry with 46 mm contact prediction. Joint solver iterations are 224/22 throughout evaluation. The heading correction gain is 0.33. A gain of zero disables that feedback.
+
+## Memory under changing grip
+
+Use the same original walking controller as the initialization for each policy. Train 680 updates of 192 worlds and 36 decisions with seed 48817. Compare a recurrent head, a head trained with zero carry, and continued training of the plain actor. Test the original walking policy as well. Clear the trained recurrent actor's state before each decision in a separate intervention. Use the same starts, start properties and external inputs. The primary test has 96 starts, seed 684291, and eight seconds per trial.
+
+At 30 decisions per second, patch onsets are drawn at decision offsets 43–68 and 136–161. Duration is 28–58 decisions. Target boot/floor coefficients are 0.18–0.32, 0.055–0.125 or 0.014–0.050. A fourth condition adds a 14 N·s horizontal shove on the second medium-low patch. Keep the dry run as a control. Require identical observations and commands until the first change can have a physical effect. Verify every motor command against the controller, then replay it through an independent 120 Hz solve with the stored material history. A pass requires the walking distance and step criteria, at least nine alternating steps, no non-boot contact at any solver sample and stable final support for half a second.
+
+## Direction memory
+
+The separate direction exercise trains a binary cue readout. It never changes navigation weights. Repeat each of 24 starts from seed 559621 with opposite cues and with the cell cleared immediately after the cue. Score a signed yaw greater than 0.76 radians in the last 0.4 s, more than 1.24 m of displacement toward the requested side after release, no non-boot contact and hip height above 0.8 m over the final half-second. Check all 120 Hz replays and require both pre-release motion streams to match. Erasing the cell must remove the difference between the two direction trials.

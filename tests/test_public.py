@@ -87,6 +87,42 @@ class PublicChecks(unittest.TestCase):
             self.assertEqual(list(range(48)), [int(r["id"]) for r in new])
             self.assertEqual(48, sum(int(r["success"]) for r in new))
 
+    def test_track_starts(self):
+        data = rows("starts")
+        self.assertEqual(len(data), 288)
+        for name, counts in [("fourpoint", (44, 45)), ("fourpoint-matched", (48, 48)),
+                             ("fourpoint-ground", (48, 48))]:
+            for finish in (0, 1):
+                group = [r for r in data if r["setting"] == name and int(r["finish"]) == finish]
+                self.assertEqual(list(range(48)), [int(r["id"]) for r in group])
+                self.assertEqual(counts[finish], sum(int(r["good"]) for r in group))
+                for i, r in enumerate(group):
+                    self.assertEqual(i % 2, int(r["side"]))
+                    self.assertEqual("True", r["identical"])
+                    for k in ("four", "ready", "clean", "rear_first", "running"):
+                        self.assertEqual("1", r[k])
+                    self.assertLess(float(r["rear_ms"]), float(r["front_ms"]))
+                    self.assertGreater(float(r["hip_above_shoulders_m"]), 0.)
+                    self.assertGreater(float(r["stagger_m"]), .35)
+                    if r["good"] == "1":
+                        self.assertLessEqual(float(r["lateral_m"]), .61)
+                if name == "fourpoint-ground" and finish:
+                    self.assertAlmostEqual(17.831, mean(float(r["time100_s"]) for r in group), places=3)
+
+    def test_rate_and_torque(self):
+        data = rows("pace")
+        for name, passed, lane in [("clock30", 48, 48), ("clock60", 47, 46)]:
+            group = [r for r in data if r["test"] == name]
+            self.assertEqual(list(range(48)), [int(r["id"]) for r in group])
+            self.assertEqual(passed, sum(int(r["passed"]) for r in group))
+            self.assertEqual(lane, sum(int(r["clean"]) for r in group))
+            self.assertTrue(all(r["identical"] == "True" for r in group))
+        loads = rows("motors")
+        for rate in ("30", "60"):
+            axes = {r["name"]: float(r["near_limit"]) for r in loads if r["hz"] == rate}
+            self.assertEqual(len(axes), 21)
+            self.assertEqual(set(sorted(axes, key=axes.get, reverse=True)[:2]), {"R hip pitch", "L hip pitch"})
+
     def test_first_volume(self):
         data = rows("first-17")
         self.assertEqual(list(range(1,18)), [int(r["chapter"]) for r in data])

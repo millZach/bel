@@ -30,6 +30,8 @@ def verify(folder):
  for row in rows:
   row['clean_bilateral']=bool(row['certified'] and row['both_feet_within_75ms'] and row['other_air_seconds_before']<.05
     and (task!='flip' or row['whole_body_turn_deg']>255.))
+  row['one_flight']=bool(row['clean_bilateral'] and row['longest_second_flight_s']<.05
+   and row['max_height_before_m']<.025 and row['first_support_s'] is not None and row['first_support_s']<.05)
  def stats(group,keys):
   out={}
   if not group:return out
@@ -43,7 +45,7 @@ def verify(folder):
    base_policy=net.base,base_sha256=hashlib.sha256(Path(net.base).read_bytes()).hexdigest(),
    task=task,weights=net.ndim,policy_batch=n,solver=r['settings'][0].tolist(),all_targets_equal=True,all_states_equal=True,
    trial_count=len(subset),nominal=rows[0],motion_steps=int(points.shape[1]-1)*n,strict=len(valid),
-   bilateral=sum(v['clean_bilateral']for v in subset),all_stats=stats(subset,keys),success_stats=stats(valid,keys))
+   bilateral=sum(v['clean_bilateral']for v in subset),one_flight=sum(v['one_flight']for v in subset),all_stats=stats(subset,keys),success_stats=stats(valid,keys))
  (d/'reproduction.json').write_text(json.dumps(recap,indent=1,default=float)+'\n')
  q=rows[0]
  print(d,task,n,'exact closed-loop trials',recap['motion_steps'],'solver ticks',len(valid),'strict plus nominal',q['certified'])

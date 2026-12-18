@@ -13,7 +13,8 @@ def repeat(f,substeps=False,threads=1):
  with Batch(1,threads=threads,iterations=it,corrections=co,hz=hz) as b:
   if 'terrain' in f:b.terrain(f['terrain'][None])
   state=b.reset(f['config'][None],f['desired'][0:1]);seq=[state[0].copy()]
-  for target,impulse,mode in zip(f['desired'][1:],f['impulse'][1:],f['mode'][1:]):
+  for t,(target,impulse,mode) in enumerate(zip(f['desired'][1:],f['impulse'][1:],f['mode'][1:]),1):
+   if 'floor_friction' in f:b.traction(f['floor_friction'][t:t+1])
    for i in range(hz//fps if substeps else 1):
     sol=b.advance(None if mode==-1 else target[None],impulse[None] if i==0 else None,ticks=1 if substeps else hz//fps)
     seq.append(sol[0].copy())

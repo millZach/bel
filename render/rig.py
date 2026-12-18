@@ -34,7 +34,8 @@ def drive_sample(z,mounts,grasp=.87,wrist=(11,-3,4)):
   q['Cardan'+sf]=world[1].inverted()@world[k+3]@rx(6)
   q['Shoulder'+sf]=rx(-6)
   q['Elbow'+sf]=world[k+3].inverted()@world[k+4]
-  q['Wrist'+sf]=rz(s*wrist[0])@rx(wrist[1])@ry(s*wrist[2])
+  mount=wrist[sf] if isinstance(wrist,dict) else wrist
+  q['Wrist'+sf]=rz(s*mount[0])@rx(mount[1])@ry(s*mount[2])
   p['Wrist'+sf]=V(mounts['Wrist'+sf]['p'])+Z*4.
  return ({k:tuple(qt(v)) for k,v in q.items()},{k:tuple(v)for k,v in p.items()},grasp)
 class Actor:
@@ -99,6 +100,13 @@ class Actor:
    if len(points):cloud.setdefault(root,[]).append(points)
    e.to_mesh_clear()
   self.shell={k:np.vstack(v).astype('f')for k,v in cloud.items()}
+  self.hands={'R':[],'L':[]}
+  for mount in self.shell:
+   p=mount
+   while p:
+    if p.name in ('WristR','WristL'):
+     self.hands[p.name[-1]].append(mount.name);break
+    p=p.parent
  def measurements(self,z,complete=True):
   if self.shell is None:self.collect()
   lower={}
@@ -126,7 +134,8 @@ class Actor:
   for k,x in zip(pivots,z):
    if k=='Disc2':k='Thorax'
    angles.append(abs(self.o[k].matrix_world.to_quaternion().dot(qt(x[3:7]))))
-  return dict(minpart=low,floor=round(lower[low],6),soleR=round(lower['FootR'],6),soleL=round(lower['FootL'],6),
+  glove={side:min((lower[k]for k in self.hands[side]),default=10.)for side in 'RL'}
+  return dict(gloveR=round(glove['R'],6),gloveL=round(glove['L'],6),minpart=low,floor=round(lower[low],6),soleR=round(lower['FootR'],6),soleL=round(lower['FootL'],6),
    pivot=max(err),angle=1-min(angles),ankle=ankle,detached=len(bad),tube_end=max(end_error)*U,slack=max(slack)*U,
    reach=min(x[0] for x in rams)*U,clearance=min(x[1] for x in rams)*U,axis=max(x[2]for x in rams)*U,
    min_scale=min(r[4] for r in rams),max_scale=max(r[5] for r in rams))
@@ -147,4 +156,45 @@ def inspect():
   print('ACTOR',i,{k:round(float(v)*1000,4)if isinstance(v,(float,np.floating)) and k not in ('max_scale','min_scale')else v for k,v in m.items()})
  assert np.allclose(r[0],r[-1],atol=.0001)
  print('SEEK',abs(r[0]-r[-1]).max(),'TIME',time.monotonic()-start)
-if __name__=='__main__':inspect()
+def hand_cloud(path,frame,out):
+ # Cache the actual glove surfaces at a neutral wrist. A no-load, fitted
+ # hand has no extra physics axes. Select its mount once for a trial.
+ a=Actor();z=np.load(path)['state'][frame]
+ rows={}
+ for idx,g in enumerate((0.,.04,.10,.16,.21,.28,.35,.43,.55)):
+  a.pose(z,g,wrist=(0.,0.,0.))
+  if a.shell is None:a.collect()
+  for side in 'RL':
+   joint=a.o['Wrist'+side];tr=joint.matrix_world.copy()
+   rows[side]=np.array(tr)
+   for j in range(6):
+    group=[]
+    for ob,v in a.shell.items():
+     if ob.name not in a.hands[side]:continue
+     pick=(ob.name.startswith(side+str(j)+'.') if j<5 else not ob.name.startswith(tuple(side+str(k)+'.' for k in range(5))))
+     if pick:
+      mat=np.array(tr.inverted()@ob.matrix_world)
+      group.append(v@mat[:3,:3].T+mat[:3,3])
+    rows[side+str(idx)+'_'+str(j)]=np.vstack(group)
+  rows['g'+str(idx)]=g
+ np.savez_compressed(out,**rows)
+ print('GLOVE CLOUD',path,frame,out)
+def support_test(path,frame=21):
+ from contact import Reach
+ a=Actor();z=np.load(path)['state'][frame]
+ a.pose(z);a.collect();print('HAND ROOTS',a.hands,flush=True)
+ clearance=Reach(a)
+ for grasp in (.87,.53,.22,.03):
+  for wrist in ((11,-3,-9),(11,-3,4),(0,15,0),(0,-22,0),(0,-50,0),(0,50,0),
+                (68,0,0),(-68,0,0),(0,0,42),(0,0,-42),(62,-46,0),(-62,38,0)):
+   a.pose(z,grasp,wrist=wrist)
+   r=a.measurements(z);contact=clearance.overlaps()
+   print('HAND TEST',grasp,wrist,int(1000*r['gloveR']),int(1000*r['gloveL']),
+         r['minpart'],r['soleR'],r['soleL'],contact['arm_intersections'],flush=True)
+if __name__=='__main__':
+ args=sys.argv[sys.argv.index('--')+1:]
+ if args[0]=='--hand-cloud':hand_cloud(args[1],int(args[2]),args[3])
+ elif args[0]=='--support':
+  sys.path.insert(0,str(Path('render').resolve()))
+  support_test(args[1],int(args[2]))
+ else:inspect()

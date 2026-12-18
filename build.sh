@@ -18,5 +18,21 @@ if [[ ${FL_TRACK:-0} == 1 ]]; then
   opts+=(-DFL_TRACK -DFL_ARMOR)
   test -s src/track.hpp
 fi
+if [[ ${FL_LAND:-0} == 1 || ${FL_CAST:-0} == 1 ]]; then
+  test "$target" != course
+  opts+=(-DFL_ARMOR)
+  if [[ ${FL_CAST:-0} == 1 ]]; then
+    target=cast
+    opts+=(-DFL_CAST)
+  else
+    target=landing
+    opts+=(-DFL_LAND)
+  fi
+fi
+if [[ ${FL_GRIP:-0} == 1 ]]; then
+  test "$target" = stride
+  target=grip
+  opts+=(-DFL_GRIP)
+fi
 nice -n 15 g++ "${opts[@]}" -isystem "$root/include" -shared -Wl,-z,defs src/world.cpp "$root/lib/libJolt.a" -o "build/lib$target.next.so"
 mv "build/lib$target.next.so" "build/lib$target.so"

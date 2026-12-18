@@ -163,6 +163,15 @@ struct World {
   PhysicsSettings settings;
   settings.mNumVelocitySteps=vel;settings.mNumPositionSteps=pos;
   settings.mPenetrationSlop=.001f;settings.mSpeculativeContactDistance=.0045f;
+#ifdef FL_LAND
+  // At 4 m/s the shoe can travel 33 mm in a single 120 Hz step.
+  // Predict contacts early, then report support only at the actual surface.
+  settings.mSpeculativeContactDistance=.046f;
+#endif
+#ifdef FL_CAST
+  settings.mLinearCastThreshold=.12f;
+  settings.mLinearCastMaxPenetration=.04f;
+#endif
   settings.mMaxInFlightBodyPairs=96;
   settings.mAllowSleeping=false;settings.mBaumgarte=.28f;
   physics.SetPhysicsSettings(settings);physics.SetGravity(Vec3(0,0,-c.gravity));
@@ -203,6 +212,9 @@ struct World {
    bd.mLinearVelocity=vel0+omega.Cross(loc[i]+ori[i]*lib.shape[i]->GetCenterOfMass());
    bd.mFriction=(kind(i)==4?1.0f:.68f)*c.friction;
    bd.mRestitution=0;bd.mAllowSleeping=false;bd.mMaxAngularVelocity=33.f;
+#ifdef FL_CAST
+   if(kind(i)==4)bd.mMotionQuality=EMotionQuality::LinearCast;
+#endif
    bd.mCollisionGroup=CollisionGroup(lib.mask,0,i);
    b[i]=bi.CreateBody(bd);bi.AddBody(b[i]->GetID(),EActivation::Activate);
    if(!i)continue;
@@ -256,6 +268,10 @@ struct World {
      p[14+f]=pos.GetZ()+pt.Dot(v)-.017f;
     }
    }
+#ifdef FL_LAND
+   // A speculative constraint alone does not count as a planted foot.
+   if(z->GetWorldSpaceBounds().mMin.GetZ()>.0025f)p[13]=0.f;
+#endif
    store(p+16,h&&i?motor[i]->GetTotalLambdaMotorRotation()/h:ZERO);
    store(p+19,z->GetCenterOfMassPosition());
    p[22]=i?(pos-b[PA[i]]->GetPosition()-b[PA[i]]->GetRotation()*joint(i)).Length():0;
@@ -293,6 +309,13 @@ extern "C" {
   for(int i=0;i<b->n;i++)if(!mask||mask[i]){
    b->terrains[i]=make_track(rows+i*NS*4);
   }
+ }
+#endif
+#ifdef FL_GRIP
+ // The simulator is idle between steps. Only the floor material changes.
+ // This cannot reposition, reset or apply an impulse to any body.
+ void set_floor_friction(Batch*b,const float*friction){
+  for(int i=0;i<b->n;i++)b->world[i]->floor->SetFriction(friction[i]);
  }
 #endif
  void reset_batch(Batch*b,const Config*c,const float*start,const int*mask,float*out){

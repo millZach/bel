@@ -80,7 +80,7 @@ class Guide:
 def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,variation,batch,guide,iterations=16,corrections=5):
  d=Path('evaluation')/name;d.mkdir(exist_ok=False,parents=True)
  actor=load(model)
- assert HULL=='outer'
+ assert HULL in ('outer','landing','cast')
  results=dict(model=model,style=style,speeds=speeds,n=n,seed=seed,seconds=seconds,acc=acc,rate=rate,
               variation=variation,iterations=iterations,corrections=corrections,geometry=HULL,guide=guide,finish=finish,t0=t0,measure='120 Hz independent simulation',tests={})
  reader=dash.observe;guide_reader=scan
@@ -94,7 +94,7 @@ def test(model,name,speeds,n,seed,seconds,acc,threads,style,rate,finish,t0,varia
  else:
   import importlib
   v=importlib.import_module(style);servo=v.servo;clock=v.freq
-  if style=='relay':reader=v.observe;guide_reader=reader
+  if style in ('relay','velocity','driveout','capacity'):reader=v.observe;guide_reader=reader
  c,s,phase=conditions(n,seed,variation=variation)
  def timing(v):return clock(v)*rate
  for speed in speeds:

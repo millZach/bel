@@ -4,7 +4,7 @@ import ctypes as C
 import os
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
-HULL='course' if os.getenv('FL_TRACK')=='1' else 'outer' if os.getenv('FL_ARMOR')=='1' else 'stride'
+HULL='cast' if os.getenv('FL_CAST')=='1' else 'landing' if os.getenv('FL_LAND')=='1' else 'grip' if os.getenv('FL_GRIP')=='1' else 'course' if os.getenv('FL_TRACK')=='1' else 'outer' if os.getenv('FL_ARMOR')=='1' else 'stride'
 lib=C.CDLL(str(ROOT/'build'/('lib'+HULL+'.so')))
 ptr=C.c_void_p
 lib.create_batch.argtypes=[C.c_int]*4
@@ -16,6 +16,8 @@ lib.advance_batch.argtypes=[ptr,ptr,ptr,C.c_float,C.c_int,ptr]
 lib.advance_batch.restype=C.c_int
 if HULL=='course':
  lib.assign_terrain.argtypes=[ptr]*3;lib.assign_terrain.restype=None
+if HULL=='grip':
+ lib.set_floor_friction.argtypes=[ptr,ptr];lib.set_floor_friction.restype=None
 PARTS='pelvis torso thighR shinR bootR armR foreR thighL shinL bootL armL foreL'.split()
 NAMES=['spine pitch','spine roll','spine yaw']+[s+' '+k for s in ('R','L') for k in ('hip pitch','hip roll','hip yaw','knee','ankle pitch','ankle roll','shoulder pitch','shoulder roll','elbow')]
 NB=12;NA=21;NF=24
@@ -56,6 +58,14 @@ class Batch:
   else:
    change=(mask!=0)if mask is not None else np.ones(self.n,bool)
    self.ground[change]=profiles[change]
+ def traction(self,values):
+  """Floor friction in each world, held until changed or reset."""
+  if HULL!='grip':raise ValueError('adjustable friction requires FL_GRIP=1')
+  if not self.active.all():raise ValueError('missing reset')
+  value=ensure(values,self.n,0)
+  if not np.isfinite(value).all() or (value<0.).any():raise ValueError('invalid floor coefficient')
+  lib.set_floor_friction(self.h,value.ctypes.data)
+  self.floor_friction=value.copy()
  def reset(self,cfg=None,start=None,mask=None):
   n=self.n
   c=ensure(cfg if cfg is not None else config(n),n,14)
@@ -63,6 +73,10 @@ class Batch:
   if mask is not None:mask=ensure(mask,n,0,np.int32)
   assert np.all(c[:,1]>=0) and np.all(c[:,13]>0) and np.isfinite(q).all()
   lib.reset_batch(self.h,c.ctypes.data,q.ctypes.data,mask.ctypes.data if mask is not None else None,self.out.ctypes.data)
+  if HULL=='grip':
+   if not hasattr(self,'floor_friction'):self.floor_friction=np.zeros(n,'f')
+   m=(mask!=0) if mask is not None else np.ones(n,bool)
+   self.floor_friction[m]=c[m,0]
   self.active|=(mask!=0) if mask is not None else True
   return self.out
  def advance(self,targets=None,impulse=None,ticks=4):

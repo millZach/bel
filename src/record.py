@@ -11,13 +11,14 @@ class Camera:
   d.mkdir(exist_ok=False)
   self.lanes=np.linspace(0,batch.n-1,lanes,dtype=int)
   body.capture_lanes=self.lanes;body.capture_total=batch.n
-  self.neural=[];self.ground=[]
+  self.neural=[];self.ground=[];self.floor=[]
   self.n=batch.n;self.count=0;self.h=h;self.d=d
   self.buffer=[];self.episode=np.zeros(lanes,'i')
   self.boundary=np.zeros(lanes,bool);self.init=np.zeros((lanes,14),'f')
   self.initial=np.zeros((lanes,21),'f');self.step=np.zeros(lanes,'i')
   self.file=(d/'index.csv').open('w',buffering=1);self.file.write('file,first,last,frames,episodes,sha256\n')
   (d/'slate.json').write_text(json.dumps(dict(run=name,worlds=self.n,lanes=self.lanes.tolist(),fps=30,body=getattr(body,'HULL','stride'),update_steps=h,
+    settings=[30,batch.hz,batch.iterations,batch.corrections],
     capture='End of each motor interval before any training reset. First frame after a reset marked as a new trial.'),indent=2)+'\n')
  def cut(self,c,q,mask):
   l=self.lanes;cut=np.ones(len(l),bool) if mask is None else mask[l]!=0
@@ -40,6 +41,9 @@ class Camera:
   if self.ground:
    assert len(self.ground)==n
    arrays['terrain']=np.array(self.ground);self.ground.clear()
+  if self.floor:
+   assert len(self.floor)==n
+   arrays['floor_friction']=np.array(self.floor);self.floor.clear()
   if self.neural:
    assert len(self.neural)==n
    arrays.update(dict(zip(('spikes','prediction','exploratory'),map(np.array,zip(*self.neural)))))
@@ -69,6 +73,7 @@ def main():
    z=super().advance(targets,impulse,ticks)
    if self.cam:
     if hasattr(self,'ground'):self.cam.ground.append(self.ground[self.cam.lanes])
+    if hasattr(self,'floor_friction'):self.cam.floor.append(self.floor_friction[self.cam.lanes])
     self.cam.shoot(z,targets,impulse,ticks)
    return z
  body.Batch=Recorder
