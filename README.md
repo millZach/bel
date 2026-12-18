@@ -1,0 +1,41 @@
+# Bel
+
+**A simulated humanoid learning to move by trial and error.**
+
+Bel started as a character in a short film. His new motion comes from a controller that reads the body 30 times a second and sends requests to 21 joint servos. Jolt solves the resulting motion at 120 Hz. Lose balance and he falls. The network has to learn what to do next.
+
+[Lab notebook](BEL.md) · [Scoring rules](EVALUATION.md) · [Trial data](results) · [Run the simulator](docs/simulation.md)
+
+## Try one decision
+
+Use Python 3.10 or newer. This example runs offline with the standard library.
+
+```sh
+python tools/predict.py walk
+python tools/predict.py sprint --sample 3
+python -m unittest discover -s tests -p test_public.py -v
+```
+
+The examples contain two trained policies and five recorded sensor samples each. Pick a sample from 0 to 4. The script computes the next requested angle for each joint, displays degrees and radians, and checks the answer against the saved setpoints. At sprint sample 3, the largest error between this calculation and the float32 training code is below one millionth of a radian.
+
+This evaluates one control decision. The [full simulation](docs/simulation.md) also needs NumPy, the native physics library and a Linux build.
+
+## What has worked
+
+| Test | Result | Evidence |
+| --- | --- | --- |
+| Walk after an unexpected 32 N·s shove | 94 of 96 starts | [All 1,536 paired shove trials](results/balance.csv) |
+| U-turn, changing speed, stopping and restarting | 48 of 48 per profile | [Before and after](results/steering.csv) |
+| Fitted-body sprint | 48 of 48 in lane, mean 10.72 mph | [Step timing and speed](results/sprint.csv) |
+
+The most useful failure so far was a visible limp. Increasing the solver iterations changed the timing even with frozen weights. Additional training improved heel recovery and arm drive. The revised sprint has a mean absolute gap of 3.13 ms between left and right step durations. The [notebook](BEL.md) describes the controls, remaining failures and the separate FlyWire experiment.
+
+## What is here
+
+- `src/` contains a free-base physics model, sensors, feedback policies, training and recording code.
+- `examples/` contains inference weights, actuator metadata and check cases.
+- `tests/` contains controlled trials, physics replay and data checks.
+- `fly/` contains a separate comparison using measured fruit fly connectivity. See the [data credits](docs/simulation.md#data-and-assets).
+- `render/` and `tools/` include the six-world recording renderer and the production pipeline. The fitted character, production scene, full training archives and films are private.
+
+The [first 17 experiments](results/first-17.csv) logged 1,008,470 completed episodes. Continuous recordings sampled six worlds from each run. The repository contains the code and compact results. All performance figures refer to this simulation and its assumed motors, masses and contact model.

@@ -1,0 +1,18 @@
+chapter,run,title,source,worlds,frames,attempts,episodes,decisions
+1,walkfilm,First steps,seed replay,192,25920,1059,33984,4976640
+2,risefilm,Learning to stand,seed replay,192,57600,2788,88677,11059200
+3,rise02,Getting up,recorded,192,67200,3475,111108,12902400
+4,rise03,Finding support,recorded,192,58560,3586,114497,11243520
+5,rise04,Staying low,recorded,192,50880,3116,99528,9768960
+6,fly01,FlyWire,recorded,192,25920,1059,34094,4976640
+7,shuffle01,Rewired circuit,recorded,192,25920,1067,34057,4976640
+8,wide01,Wider circuit,recorded,192,25920,1059,34039,4976640
+9,nav01,Steering,recorded,192,38880,1380,43920,7464960
+10,sprint01,First run,recorded,192,56160,2093,66515,10782720
+11,leap01,Jump,recorded,96,34580,2280,36480,3319680
+12,flip01,Backflip,recorded,96,61880,4080,65280,5940480
+13,tempo01,Running faster,recorded,192,40320,1360,43308,7741440
+14,dash01,Acceleration,recorded,192,51840,1598,50886,9953280
+15,stride01,Arm drive,recorded,192,43200,1377,43934,8294400
+16,power01,Push-off,recorded,192,54720,1685,53616,10506240
+17,relay01,Sprint,recorded,192,60480,1703,54547,11612160

@@ -1,0 +1,17 @@
+01-walk|walkfilm|First steps|Exact seed reconstruction
+02-rise|risefilm|Learning to stand|Exact seed reconstruction
+03-rise|rise02|Getting up|Incremental motor control
+04-rise|rise03|Finding support|After a forward fall
+05-rise|rise04|Staying low|Alternative recovery approach
+06-fly|fly01|FlyWire|512 cells
+07-shuffle|shuffle01|Rewired circuit|Shuffled relay control
+08-wide|wide01|Wider circuit|1,024 cells
+09-turn|nav01|Steering|Turning, stopping and restarting
+10-run|sprint01|First run|Learning the flight phase
+11-leap|leap01|Jump|Searching for height and balance
+12-flip|flip01|Backflip|First attempts
+13-tempo|tempo01|Running faster|Posture and rhythm
+14-dash|dash01|Acceleration|Higher speed and flight
+15-stride|stride01|Arm drive|Forearm flexion and opposite swing
+16-power|power01|Push-off|Learning a faster sprint
+17-relay|relay01|Sprint|Heel recovery and hand clearance

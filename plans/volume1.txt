@@ -1,0 +1,18 @@
+walkfilm|0|1|0|40|First attempt|Opening placement|58
+walkfilm|0|176|18|109|Walking|Learning to alternate feet|59
+risefilm|0|455|0|78|First fall tests|Direct joint targets|66
+rise02|0|571|0|70|Trying to stand|Incremental commands|57
+rise03|0|95|0|93|A breakthrough|Rolling back onto his feet|69
+rise04|0|521|0|71|A harder reset|Testing a low recovery|62
+fly01|0|176|38|90|FlyWire|512-cell circuit|48
+shuffle01|0|176|14|84|Shuffled wiring|Retrained comparison|56
+wide01|0|172|21|89|A wider circuit|1,024 cells|30
+nav01|0|228|29|131|Steering|Back to the original network|58
+sprint01|0|351|10|86|First runs|Finding time in the air|68
+leap01|0|380|0|90|Jump trials|Learning to land|61
+flip01|5|680|0|64|Backflip trials|Under-rotation|74
+tempo01|0|228|80|87|Building speed|Accelerating across the floor|67
+dash01|0|265|94|81|A longer stride|Testing faster commands|75
+stride01|0|229|108|93|Arm drive|Coordinating arms and legs|52
+power01|0|281|85|98|Push-off|Learning to extend the stride|66
+relay01|0|281|83|113|Sprinting|More lift behind the hip|76

@@ -1,0 +1,166 @@
+"""A learned residual skill for a free-base robot.
+
+The original balance actor receives every sensor sample. A second network adds
+a transient action using a phase input and feedback. Its weights are optimized
+by running complete physical attempts. There is no animation, pose target,
+root actuator, jump impulse or mid-attempt reset.
+"""
+from pathlib import Path
+import numpy as np
+from env import *
+from learning import load
+from rollout import conditions,episode,write
+# Seven short-range synergies with symmetric left/right application. A shared
+# bend channel lets exploration change leg length while keeping soles level.
+def synergies():
+ y=np.zeros((7,21),'f');y[0,0]=.61
+ for j,t in ((3,1.),(12,-1.)):
+  y[1,[j,j+3,j+4]]=[-.68,1.36,-.68]
+  y[2,j]=.74;y[3,j+4]=.57
+  y[4,j+6]=1.70;y[5,j+8]=1.13
+  y[6,j+7]=t*.44
+ return y
+MIX=synergies()
+def forward_lean(part):
+ q=part[...,3:7];w,x,y,z=np.moveaxis(q,-1,0)
+ return 2.*(w*x+y*z)
+def backward(part):
+ return np.arctan2(-forward_lean(part),up(part))
+def clock(t,centers,width):
+ # Radial basis hidden units. The centers define overlapping receptive
+ # fields of elapsed time. All joint weights on them start at zero.
+ return np.exp(-.5*((t-centers)/width)**2).astype('f')
+def sensors(o,z):
+ h=z[:,0,2];uc=o[:,11];lean=forward_lean(z[:,1])
+ return np.tanh(np.stack((3.5*(h-1.05),.52*o[:,14],1.4*lean,
+    .70*o[:,18],.74*o[:,13],1.1*(uc-1.),.55*(o[:,34]+o[:,43]),.68*(2.-o[:,95]-o[:,113])),1))
+class Skill:
+ def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61):
+  self.base=base;self.policy=load(base);self.dims=self.policy.dims
+  self.units=units;self.span=span;self.width=width
+  self.centers=np.linspace(.068,span,units,dtype='f');self.feedback=feedback;self.blend=blend
+  self.nc=units+8;self.ndim=7*self.nc
+ def act(self,z,last,t,weights):
+  ob,_=sense(z,last,0.,0.);ob[:,1:3]=0.
+  raw=self.policy.call(ob)
+  p=clock(t,self.centers,self.width)
+  n=len(z);signal=sensors(ob,z);mag=np.clip(p.sum(),0.,1.)
+  stim=np.concatenate([np.broadcast_to(p,(n,len(p))),signal*(self.feedback*mag)],1)
+  y=np.einsum('bi,bij->bj',stim,weights)
+  add=y@MIX
+  # The unmodified original policy provides full stabilizing feedback in
+  # stance and once the residual has decayed. Reduce its authority during
+  # large departures from its trained walking range.
+  state=np.clip((ob[:,11]-.65)*3.4,0.,1.)*(.5+.25*(ob[:,95]+ob[:,113]))
+  amp=(.06+.94*state)*(1.-.87*mag)
+  target=BASE+add+amp[:,None]*SCALE*np.clip(raw,-2.5,2.5)
+  cmd=last+self.blend*(np.clip(target,LO,HI)-last)
+  return cmd.astype('f'),y,ob
+ def save(self,path,weights,**kw):
+  import hashlib
+  np.savez_compressed(path,model=self.base,hash=hashlib.sha256(Path(self.base).read_bytes()).hexdigest(),
+     weights=weights,units=self.units,span=self.span,width=self.width,feedback=self.feedback,blend=self.blend,**kw)
+ @classmethod
+ def read(cls,path):
+  import hashlib
+  with np.load(path)as s:
+   assert hashlib.sha256(Path(str(s['model'])).read_bytes()).hexdigest()==str(s['hash'])
+   a=cls(str(s['model']),int(s['units']),*[float(s[k])for k in ['span','width','feedback','blend']])
+   return a,s['weights'].copy()
+def setups(n,rng,u):
+ def r(v):return rng.uniform(-v*u,v*u,n)
+ return config(n,friction=.93+r(.096),weight=1.+r(.035),strength=1.+r(.045),pitch=r(.021),roll=r(.018),yaw=r(.037),vx=r(.035),vy=r(.036))
+def perform(b,policy,weights,c,h=90,detail=False):
+ n=len(c);q=rest(n)
+ wt=np.broadcast_to(np.asarray(weights,'f').reshape(-1,policy.nc,7),(n,policy.nc,7))
+ z=b.reset(c,q)
+ rec=np.empty((n,h+1,12,24),'f');rec[:,0]=z
+ act=np.zeros((n,h+1,21),'f');act[:,0]=q
+ if detail:
+  drive=np.zeros((n,h+1,7),'f');obs=np.zeros((n,h+1,128),'f')
+ for j in range(1,h+1):
+  q,y,o=policy.act(z,q,(j-1)/30.,wt)
+  z=b.advance(q);rec[:,j]=z;act[:,j]=q
+  if detail:drive[:,j]=y;obs[:,j]=o
+ if not detail:return rec,act
+ _,r=sense(rec.reshape(-1,12,24),act.reshape(-1,21),0.,0.)
+ return dict(state=rec,desired=act,skill=drive,readings=obs,info=r.reshape(n,h+1,-1),
+   impulse=np.zeros((n,h+1,3),'f'),mode=np.full((n,h+1),4,'i'),config=c.copy(),
+   speed=np.zeros(n,'f'),settings=np.tile([30,b.hz,b.iterations,b.corrections],(n,1)),geometry=np.array([HULL]*n))
+def longest(mask):
+ # Longest true span in a time-by-trial mask. Include only time after a
+ # real boot support, and count no detached contact frame as a landing.
+ i=np.arange(mask.shape[1])
+ run=np.where(mask,i[None,:]-np.maximum.accumulate(np.where(mask,-1,i[None,:]),axis=1),0)
+ row=np.arange(len(mask));k=run.argmax(1);length=run[row,k]
+ return np.maximum(0,k-length+1),np.minimum(k+1,len(i)-1),length
+def evaluate(z,act,task='jump',phase=1.):
+ n,T=z.shape[:2];span=np.arange(T)[None,:];row=np.arange(n)
+ boot=z[:,:,[4,9],13].sum(2);other=z[:,:,[0,1,2,3,5,6,7,8,10,11],13].max(2)>.5
+ touch=other|(boot>.5)
+ # A takeoff can only start after the boots have supported the body.
+ air=(~touch)&(np.maximum.accumulate(boot,axis=1)>.5)
+ first,landing,frames=longest(air)
+ leave=np.maximum(first-1,0)
+ outside=(span>=first[:,None])&(span<landing[:,None])
+ flying=(span>=leave[:,None])&(span<=landing[:,None])
+ body=com(z)
+ height=body[:,:,2]
+ height_gain=height.max(1)-height[:,0]
+ launch_speed=np.maximum(0.,np.max(np.sum(z[:,:,:,9]*MASS[None,None,:],axis=2)/MASS.sum(),axis=1))
+ rise=height.max(1)-height[row,leave]
+ hip=z[:,:,0,2];chest=z[:,:,1,2];ch_up=up(z[:,:,1]);hip_up=up(z[:,:,0])
+ sole=z[:,:,[4,9],14:16].min(axis=(2,3))
+ clear=np.max(np.where(flying,sole,-3.),axis=1)
+ pitch=np.unwrap(backward(z[:,:,1]),axis=1);torso=np.unwrap(backward(z[:,:,0]),axis=1)
+ rotation=.4*torso+.6*pitch
+ theta=rotation[row,landing]-rotation[row,leave]
+ vel=np.linalg.norm((z[:,:,:,7:10]*MASS[None,None,:,None]).sum(2)/MASS.sum(),axis=2)
+ spin=np.linalg.norm(z[:,:,1,10:13],axis=2)
+ horizontal=np.linalg.norm(body[:,:,:2]-body[:,0:1,:2],axis=2)
+ good=(ch_up>.89)&(hip_up>.83)&(hip>.89)&(boot>0)&~other&(vel<.54)
+ stable=(good[:,-15:]).all(1)
+ peak_gap=z[:,:,:,22].max((1,2))
+ effort=np.mean(np.diff(act,axis=1)**2,axis=(1,2))
+ fell=other.any(1)
+ landfeet=(boot[row,landing]>=1)&(~other[row,landing])&(frames>=3)
+ # Smooth terminal objective reduces instability of ranking near success.
+ torso_cost=1.-ch_up+.38*(1.-hip_up)
+ dis=np.maximum(0.,1.046-hip)
+ upright=np.exp(-3.*torso_cost-5.*dis*dis)
+ restscore=upright*np.exp(-.65*vel**2-.087*spin**2)
+ end=restscore[:,-14:].mean(1)
+ finish=(.60*upright[:,-13:].mean(1)+.55*end+.22*good[:,-13:].mean(1)+.26*stable)
+ survival=(np.cumsum(other,axis=1)==0).mean(1)
+ risk=47*np.maximum(0.,peak_gap-.012)+.24*np.minimum(2.,np.std(z[:,:,[4,9],2],axis=2).max(1))
+ risk+=.78*effort+.11*np.minimum(2.5,horizontal.max(1))
+ landup=upright[row,landing];airtime=frames/30.
+ if task=='jump':
+  contact=np.max(np.abs(z[:,:,[4,9],2][:,:,0]-z[:,:,[4,9],2][:,:,1]),axis=1)
+  score=5.*np.clip(height_gain,-.1,.74)+2.9*airtime+.56*launch_speed+1.44*np.clip(clear,0,.71)
+  score+=.66*landfeet+.45*landup+.48*survival+(1.15+phase)*finish
+  score-=risk+.22*contact+.36*np.minimum(2.,horizontal.max(1))+.44*fell
+  success=(height_gain>.20)&(clear>.16)&(frames>=9)&landfeet&stable&(~fell)&(peak_gap<.02)
+ elif task=='flip':
+  at_launch=rotation[row,leave];at_land=rotation[row,landing]
+  airborne=np.clip(theta,-1.,6.25)
+  advance=np.clip(at_land,0.,6.28)
+  inverted=np.maximum(0.,np.where(flying,-ch_up,0.).max(1))
+  inverted_hip=np.maximum(0.,np.where(flying,-hip_up,0.).max(1))
+  turning=np.clip((theta-2.7)/2.2,0.,1.)
+  # Early selection needs backward angular momentum at takeoff. Only
+  # reward orientation changes while completely clear of the floor.
+  spin_rate=np.clip(-z[row,first,0,10],-3.,12.)
+  ext=np.clip(hip[row,landing]-.21,0.,.86)
+  score=2.05*airborne+.68*advance+.22*inverted+.24*inverted_hip
+  score+=1.35*np.minimum(.53,height_gain)+2.35*airtime+.18*launch_speed+.081*spin_rate
+  score-=3.*np.maximum(0.,at_launch-.93)+1.3*np.maximum(0.,-.20-at_launch)
+  score-=.75*np.maximum(0.,at_land-6.54)
+  score+=turning*(1.15*landfeet+1.1*ext+.55*landup+.35*survival+(1.4+phase)*finish-.60*fell)
+  early=(other&(span<first[:,None])).any(1)
+  score-=risk+2.52*early
+  success=(frames>=9)&(theta>4.67)&(at_land>5.45)&(inverted>.85)&landfeet&stable&(~fell)&(peak_gap<.021)
+ else:raise ValueError(task)
+ return dict(score=score,success=success,stable=stable,body=fell,launch=first,land=landing,flight=airtime,rotation=theta,
+   launch_angle=rotation[row,leave],land_angle=rotation[row,landing],height=height_gain,clearance=clear,feet=landfeet,
+   gap=peak_gap,velocity=launch_speed,end=end,distance=horizontal[:,-1],heel_height=hip[row,landing])
