@@ -284,6 +284,8 @@ unset FL_LAND
 
 `--n 49` is the 48 varied starts and the unvaried one. Development trials use `--seed 6211 --n 33`, `--seed 6212 --n 97` or `--seed 6213 --n 193` and other folder names. `tests/air_review.py` recomputes every decision from the frozen weights, replays every motor request in a fresh world and fails unless both match the saved trial exactly. `tools/flip_chart.py` writes `evaluation/backflip.html`. `tools/flip_video.py` draws the same side view into a short silent film and needs Pillow and ffmpeg.
 
+The fitted-body film of the landed backflip uses the private character and Blender, so it runs only on a configured machine. `tools/flip_plan.py` writes the shot list from the replayed 120 Hz trial, `render/film.py` renders the 248 frames and `tools/flip_cut.py` adds the captions and encodes the film.
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.
