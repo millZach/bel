@@ -361,6 +361,61 @@ class PublicChecks(unittest.TestCase):
         self.assertEqual(49, sum(int(r["planted_landing"]) for r in final))
         self.assertGreater(min(float(r["settled_seconds"]) for r in final), 2.4)
 
+    def test_course(self):
+        import json
+        reports = json.loads((ROOT/"results/course.json").read_text(encoding="utf8"))
+        self.assertEqual(["new", "before", "hard"], [r["group"] for r in reports])
+        self.assertEqual([3., 3., 8.], [r["plan"]["drop"] for r in reports])
+        self.assertEqual({604187}, {r["seed"] for r in reports})
+        self.assertEqual(1, len({r["starts_sha256"] for r in reports}))
+        for key in ("start", "walk", "run", "ease"):
+            self.assertEqual(1, len({r["sha256"][key] for r in reports}))
+        # Only the braking network behind the start differs in the first control, and only the request in the second.
+        self.assertEqual(reports[0]["sha256"]["stop"], reports[2]["sha256"]["stop"])
+        self.assertNotEqual(reports[0]["sha256"]["stop"], reports[1]["sha256"]["stop"])
+        self.assertEqual(reports[1]["sha256"]["stop"], reports[1]["sha256"]["ease"])
+        for other in reports[1:]:
+            self.assertEqual({k: v for k, v in reports[0]["plan"].items() if k != "drop"},
+                             {k: v for k, v in other["plan"].items() if k != "drop"})
+        data = rows("course")
+        self.assertEqual(144, len(data))
+        stations = ("clean", "start", "sprint", "box", "finish", "lane", "fell")
+        counts, opening = {}, {}
+        for report in reports:
+            trials = [r for r in data if r["group"] == report["group"]]
+            self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+            self.assertEqual((30, 120, 224, 22, 12), tuple(report[k] for k in ("decision_hz", "physics_hz", "iterations", "corrections", "batch")))
+            self.assertEqual(report["commands_verified"], 21*report["decisions_verified"])
+            self.assertEqual(report["solver_steps_verified"], 4*(report["decisions_verified"]+48*report["hold_decisions"]))
+            counts[report["group"]] = tuple(sum(int(r[k]) for r in trials) for k in stations)
+            self.assertEqual(counts[report["group"]], tuple(report[k] for k in stations))
+            low, high = report["box_m"]
+            for r in trials:
+                # Until the brake point every group runs the same start network from the same start.
+                first = (r["side"], r["release_ms"], r["first_second_m"])
+                self.assertEqual(first, opening.setdefault(r["id"], first))
+                self.assertLess(float(r["worst_excess_Nm"]), .02)
+                self.assertEqual(int(r["clean"]), int(all(int(r[k]) for k in stations[1:6])))
+                self.assertEqual(int(r["lane"]), int(float(r["line_side_m"]) <= report["lane_half_m"]))
+                self.assertEqual(r["fell"] == "1", bool(r["fall_stage"]))
+                if r["sprint"] == "1":
+                    self.assertTrue(float(r["peak_mps"]) >= report["sprint_mps"] and float(r["brake_at_m"]) <= low)
+                if r["box"] == "1":
+                    # The centre of mass and both ends of both soles stay inside the box for the still second.
+                    self.assertTrue(low <= float(r["heel_m"]) <= float(r["stop_at_m"]) <= float(r["toe_m"]) <= high)
+                if r["finish"] == "1":
+                    self.assertTrue(r["fell"] == "0" and float(r["end_m"]) >= report["line_m"] and abs(float(r["end_yaw_deg"])) <= 20.)
+                    self.assertGreater(float(r["total_s"]), float(r["finish_s"]))
+                if r["slow_s"]:
+                    self.assertAlmostEqual(float(r["slow_mps2"]), (float(r["entry_mps"])-1.)/float(r["slow_s"]), delta=1e-4)
+        # Clean, start, sprint, stop box, finish, lane and falls, of 48.
+        self.assertEqual({"new": (46, 48, 48, 48, 47, 46, 1), "before": (0, 48, 48, 0, 0, 38, 48),
+                          "hard": (36, 48, 48, 44, 43, 38, 5)}, counts)
+        self.assertEqual([{"ease": 1}, {"brake": 48}, {"halt": 4, "walk": 1}], [r["falls_by_stage"] for r in reports])
+        new = [r for r in data if r["group"] == "new"]
+        self.assertGreater(min(float(r["peak_mps"]) for r in new), 5.6)
+        self.assertLess(max(float(r["slow_s"]) for r in new), 2.4)
+
     def test_highlight_index(self):
         def read_plan(name):
             path = ROOT/"plans"/(name+".txt")

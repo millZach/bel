@@ -279,8 +279,56 @@ def backflip():
     (ROOT/'results/backflip.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
 
 
+# Group, folder, braking network behind the start and how fast the request falls at the brake point (m/s^2).
+COURSE = (('new', 'course-48', 'runs/blockstop03/0560.npz', 3.), ('before', 'course-48-before', 'runs/braker02/best.npz', 3.),
+          ('hard', 'course-48-hard', 'runs/blockstop03/0560.npz', 8.))
+
+def course():
+    """Export the flat obstacle-course run and its two controls. All three share one set of 48 starts."""
+    import hashlib
+    sha = lambda path: hashlib.sha256((ROOT/path).read_bytes()).hexdigest()
+    stations = 'clean start sprint box finish lane fell'.split()
+    rows, manifests = [], []
+    for group, folder, stop, drop in COURSE:
+        meta = json.loads((ROOT/'evaluation'/folder/'report.json').read_text())
+        assert (meta['name'], meta['n'], meta['seed'], meta['geometry'], meta['settings']) == (folder, 48, 604187, 'landing', [30, 120, 224, 22])
+        assert (meta['hold'], meta['origin'], meta['spread']) == (21, 5.95, .34)
+        assert meta['nets'] == dict(start='runs/start01/0760.npz', walk='runs/nav01/best.npz', run='runs/brake01/best.npz',
+                                    stop=stop, ease='runs/braker02/best.npz')
+        plan = meta['plan']
+        assert (plan['drop'], plan['box'], plan['ease'], plan['soft'], plan['line'], plan['timed']) == (drop, 10., 36., 2., 49., 0.)
+        assert (meta['box_m'], meta['line_m'], meta['lane_half_m'], meta['sprint_mps']) == ([15., 20.], 48., .61, 4.4)
+        for key, path in meta['nets'].items():
+            assert meta['sha256'][key] == sha(path)
+        decisions = meta['decisions_checked']
+        # The motors are held for 21 decisions before the start network takes the body. Those steps are replayed as well.
+        assert meta['commands_checked'] == 21*decisions and meta['solver_steps_checked'] == 4*(decisions+48*meta['hold'])
+        trials = read('evaluation/'+folder+'/trials.csv')
+        assert [int(r['index']) for r in trials] == list(range(48))
+        counts = {k: sum(int(r[k]) for r in trials) for k in stations}
+        assert counts == meta['counts']
+        falls = {}
+        for r in trials:
+            if int(r['fell']):
+                falls[r['fall_stage']] = falls.get(r['fall_stage'], 0)+1
+            rows.append(dict(group=group, id=r['index'], **select(r,
+                'side clean start sprint box finish lane fell fall_s fall_m fall_stage peak_mps brake_at_m entry_mps slow_s slow_mps2 '
+                'stop_at_m stop_s brake_m toe_m heel_m finish_s total_s end_m end_yaw_deg line_side_m line_side_at_m turn_side_m '
+                'release_ms first_second_m joint_mm peak_motor_fraction worst_excess_Nm')))
+        assert falls == meta['falls_by_stage']
+        manifests.append(dict(group=group, seed=meta['seed'], starts=meta['n'], batch=12, geometry=meta['geometry'],
+            decision_hz=meta['settings'][0], physics_hz=meta['settings'][1], iterations=meta['settings'][2], corrections=meta['settings'][3],
+            hold_decisions=meta['hold'], networks=meta['nets'], sha256=meta['sha256'], starts_sha256=meta['starts_sha256'], plan=plan,
+            box_m=meta['box_m'], line_m=meta['line_m'], lane_half_m=meta['lane_half_m'], sprint_mps=meta['sprint_mps'],
+            **counts, falls_by_stage=meta['falls_by_stage'], decisions_verified=decisions,
+            commands_verified=meta['commands_checked'], solver_steps_verified=meta['solver_steps_checked']))
+    assert len({m['starts_sha256'] for m in manifests}) == 1
+    save('course', rows)
+    (ROOT/'results/course.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
 if __name__=='__main__':
-    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping, 'backflip': backflip}
+    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping, 'backflip': backflip, 'course': course}
     p = argparse.ArgumentParser()
     p.add_argument('group', choices=groups)
     groups[p.parse_args().group]()

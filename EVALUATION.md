@@ -104,6 +104,23 @@ Report how the body slowed alongside the pass count. Measure from the first fall
 
 Choose the braking checkpoint, the main rate and the hand-off on development starts from seed 3861. The selected settings are update 120 of braker02 behind `brake01/best` and `nav01/best`, the hand-off by body speed and 6 m/s². Run four controls on the same starts: the gentle 0.90 m/s² request, the sprint network alone at 6 m/s² with each hand-off, and the braking network at 8 m/s². The braking network must leave the walk and sprint measurements of every start unchanged. Recompute all three networks, the measured speed, the blend and the choice of network at each decision, then replay every trial. Count 46 of 48 passes as repeatable.
 
+## Obstacle course, flat run
+
+Stage 1 of the obstacle course joins the four-point start, the sprint, a stop and the finish in one unbroken trial on a flat lane 1.22 m wide. Measure distance from where the centre of mass is at the release. One plan turns the measured state into a speed request and a heading request at every decision. It changes stage by distance covered or measured speed, one trial at a time. No stage change moves, steadies or resets the body.
+
+The start network runs from the blocks. At the brake point the request falls to walking pace and a braking network takes the body. Train that network behind the frozen start network, so its training cannot change the start or the sprint. The walking network takes over by measured body speed as in the transition tests, walks for 0.6 s, stops and holds for three seconds. Bel then walks on, runs with the run 27 network, slows with the run 34 braking network, walks over the line, turns about and stops.
+
+Score four stations from the replayed 120 Hz states.
+
+- **Start.** The four-point rules above over the first 1.5 s: still on four supports, hands off the track within 28 samples, rear leg first, a low drive and over 1.15 m in the first second.
+- **Sprint.** A quarter-second average speed of at least 4.4 m/s, centred on a sample before the brake point and within the first 15 m.
+- **Stop box.** One full second with the centre of mass within 5 cm of where that second began, a mean speed under 0.10 m/s and both boots down for over 90% of the samples. Through that second the centre of mass and both ends of both soles lie between 15 and 20 m.
+- **Finish.** The centre of mass crosses 48 m. After the turn the same still second holds at or beyond 48 m, with the pelvis within 20° of facing back down the lane. A fall anywhere fails the finish.
+
+A clean run passes all four stations. It also keeps the pelvis within 0.61 m of the lane centre from the release to the finish line, touches the ground with nothing but the boots once the hands have left, keeps the pelvis above 0.73 m and the torso up-axis above 0.57 from two seconds on, and stays inside the motor torque limits. The lane rule ends at the line because the turn swings wide. Report its width.
+
+Choose the braking checkpoint, both brake points, how fast each request falls, the hand-off and the hold time on development starts from seeds 7311, 7312 and 7313. The selected settings are update 560 of blockstop03, a brake point at 10 m with the request falling at 3 m/s², the hand-off by body speed, and a second brake point at 36 m with the request falling at 2 m/s². The final test is 48 fresh starts at seed 604187 in batches of 12 with 224/22 iterations. Run two controls on the same starts: the run 34 braking network in place of the new one, and the new one with the request falling at 8 m/s². Rebuild every request, network output, motor command and clock from the recorded states, then replay each trial. Count 46 of 48 as repeatable. Report each station alone, falls by stage, where and when the body stopped and the time to the line. The stop is gentler than in the hard stop test. Say so beside the count.
+
 ## Uneven surfaces
 
 The six courses share 48 initial states at seed 720983, a 0.63 m/s request and 16 simulated seconds per attempt. They include a flat surface, a 6° incline and descent, 22 uneven slabs varying by up to 32 mm above and below level, five raised bars 62 mm high, five 63 mm steps up and down, and a mixed course. The offset and selected lengths vary. Use the same actual collision geometry and initial states across controllers. The probe version reads ideal heights under the pelvis, under both boots and at six distances ahead. It has no view of the remaining route.

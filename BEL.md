@@ -332,6 +332,49 @@ The landing is hard. The peak contact force averaged 16.0 body weights and reach
 
 The unvaried start of the run 40 flip is now a ten-second film on the armoured body. `tools/flip_plan.py` takes the replayed 120 Hz trial and writes two shots with a fixed camera each: the first 3.2 s in real time, then 0.15 to 1.40 s at quarter speed from the side. All 248 frames are recorded physics samples and none is interpolated. The renderer reported no detached panel and no arm passing through the body in any frame. The film is one trial with no disturbance. The gloves keep one fixed wrist angle so the fingers clear the knees in the tuck. At touchdown the fitted soles dip up to 2.3 cm below the floor for three samples. The film is silent.
 
+### 41–46 · Braking out of the blocks and the first course run
+
+Stage 1 of the [obstacle course](EVALUATION.md#obstacle-course-flat-run) opens with the four-point start, a sprint and a stop inside a box. No network could make that stop. The start network of run 21 leaves the blocks and reaches about 5.8 m/s, where run 27 sprints at 4.4. On 18 block starts with a falling request the run 34 braking network kept none upright, run 27 kept two and the start network kept none. Handing the sprint to run 27 passed 0 to 2 of 12 development starts over four timings.
+
+Runs 41 to 46 train a braking network for that arrival. `src/blockstop.py` repeats the method of runs 33 and 34 one stage earlier. The frozen start network runs each practice attempt from the blocks until the request first falls. From then the learner has the body, and only its decisions are scored. It cannot change the start and it cannot arrive slower. The request falls 2.2 to 5.0 s after the release, in a quarter of the attempts at 0.66–1.7 m/s² and otherwise at 1–12 m/s², to a walking request of 0.49–0.89 m/s. All six runs use 192 worlds, updates of 36 decisions and 32/7 iterations on the landing build.
+
+| Run | Starts from | Change | Seed | Attempts |
+| --- | --- | --- | ---: | ---: |
+| 41 | Run 34 | A braking network behind the frozen start network | 91581 | 40,219 |
+| 42 | Run 21, the start network | The same lesson from the start network's weights | 91582 | 41,928 |
+| 43 | Run 41 update 1320 | Less noise, and the request falls 2.4 to 3.5 s after the release | 91583 | 30,288 |
+| 44 | Run 41 update 960 | The same from an earlier checkpoint | 91584 | 30,627 |
+| 45 | Run 41 update 1320 | A cost for leaving the lane centre | 91585 | 28,486 |
+| 46 | Run 41 update 1320 | Twice that cost | 91586 | 28,402 |
+
+Runs 41 and 42 made 1,600 updates and 11,059,200 decisions each. The other four made 1,200 updates and 8,294,400 decisions each. Together the six made 199,950 attempts and 55,296,000 decisions. Validation in run 41 picked update 1320 with 17 of its 18 block starts upright. Run 42 collapsed in the middle of training and came back to 16 of 18, so the later runs continue from run 41.
+
+`src/circuit.py` is the course plan. At each decision it turns the measured distance and speed of each trial into a stage, a speed request and a heading request, and it picks the networks for that stage. Three things were chosen on development starts from seeds 7311, 7312 and 7313 with the whole plan running.
+
+**How fast the request falls.** With run 41 update 1320 on 48 starts the clean runs were 24 at 8 m/s², 38 at 6, 40 at 4 and 47 at 3. Seventeen fell at 8 and none at 3. Run 34 did better under hard requests than gentle ones. This network arrives 1.3 m/s faster and is the other way round.
+
+**Which checkpoint.** The sideways drift during the stop depends on which foot is down when the request falls, and that depends on where the brake point lies. Eleven checkpoints ran from brake points at 9.4, 10.0, 10.4 and 10.8 m with 48 starts each. Run 43 update 560 was clean in 186 of 192, with 47, 48, 46 and 45. Run 41 update 1320 had 176 and only 36 of 48 at 10.0 m. Three checkpoints of run 45 had 179 to 182 and three of run 46 had 142 to 167, so a cost for leaving the lane centre did not help. Run 44 had 166 and 171.
+
+**The second slow-down.** After the box Bel walks on, runs with run 27 and slows before the line with the run 34 braking network. With the request falling at 6 m/s², the rate of the hard-stop test, that pair fell in 6 of 96 course starts. At 2 m/s² from 36 m it fell in none of 96, and in none from 35.5 or 36.5 m.
+
+A tighter turn at the far end fell. With a walking request of 0.40 m/s in the turn 6 of 7 finished, and none at 0.30. The plan keeps the tested 0.64 m/s turn over 6.4 s. With every setting frozen the plan ran clean in 22 of 24, 48 of 48 and 95 of 96 development starts. Nobody fell and three left the lane.
+
+The final test is 48 fresh starts at seed 604187 with two controls on the same starts.
+
+| Flat course run, 48 starts | Start | Sprint | Stop box | Finish | In lane | Fell | Clean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Run 43 braking network, request falls at 3 m/s² | 48 | 48 | 48 | 47 | 46 | 1 | **46** |
+| Run 34 braking network in its place | 48 | 48 | 0 | 0 | 38 | 48 | 0 |
+| Run 43 braking network, request falls at 8 m/s² | 48 | 48 | 44 | 43 | 38 | 5 | 36 |
+
+In the main row Bel peaked at 5.76 m/s, between 5.62 and 5.92, and the request fell at 10.15 m. He was down to 1 m/s 2.21 s later, a slowing of 2.14 m/s². The still second began 6.72 s after the release with his centre of mass at 18.36 m, between 18.06 and 18.82, and his soles between 17.87 and 19.01 m. That is 8.21 m past the brake point. He crossed the 48 m line at 28.74 s and stood still facing back down the lane at 38.13 s. The turn carried his pelvis 2.29 m from the lane centre, between 2.19 and 2.42. The largest joint gap was 1.48 mm and no motor request passed its torque limit.
+
+Trial 0 fell at the second slow-down, 20.2 s in and 43 m down the lane. Trial 30 stayed up and passed every station, but its pelvis was 0.63 m from the lane centre while it stopped, 2 cm over the edge. With the run 34 network all 48 fell between 3.0 and 3.8 s, 2 to 5.5 m past the brake point. Under the 8 m/s² request Bel slowed at 2.75 m/s² and stopped at 16.17 m, 6.02 m past the brake point, but four fell as they came to rest and one on the walk out of the box.
+
+For every trial we rebuilt each request, each network output, the blend, the motor commands and the clock from the recorded states with a fresh plan, then replayed the commands in a fresh world. That covers 126,828 decisions, 2,663,388 motor commands and 519,408 solver steps, and every one matched. The saved first trial is identical in all three runs up to the decision that starts the brake. The [144 trial records](results/course.csv) keep every fall and miss. The [three configuration records](results/course.json) identify the weights, the plan and the starts. The six recorded worlds of the six runs hold 6,285 training attempts. A late complete attempt from each run was replayed from its archived commands, and all six matched.
+
+The stop is gentle. The request starts to fall 5 m before the box and Bel takes 8.2 m to stand still. He loses 2.14 m/s every second, against 2.52 in the hard-stop test from a slower sprint. The harder request stops 2.2 m sooner and leaves 36 of 48 runs clean. The settings were picked where the sideways drift is small, and a different brake point can put another foot down at the wrong moment. The 20 to 48 m stretch has no obstacle yet. The turn swings 2.3 m wide after the line, so the lane rule ends at the line. Trials run in batches of 12, and the same start in a different batch follows a slightly different path, so a count belongs to its batches. The plan reads distance and speed from the simulator. A real machine would have to estimate both. The lane is judged on the pelvis centre and the boots can be nearer the edge. Each run has one training seed. Run 43's chosen checkpoint is an early one, and later checkpoints of the same run were worse. The course film is a stick figure drawn from the recorded states. The run has not been rendered on the fitted body.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

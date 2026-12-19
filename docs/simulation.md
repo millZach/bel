@@ -286,6 +286,39 @@ unset FL_LAND
 
 The fitted-body film of the landed backflip uses the private character and Blender, so it runs only on a configured machine. `tools/flip_plan.py` writes the shot list from the replayed 120 Hz trial, `render/film.py` renders the 248 frames and `tools/flip_cut.py` adds the captions and encodes the film.
 
+## Obstacle course, flat run
+
+Runs 41 to 46 train a braking network behind the frozen four-point start network named by `FL_LEAD`. `FL_TURN` sets the range of decisions after the release in which the request falls, and `FL_STRAIGHT` adds a cost for leaving the lane centre. `tests/circuit_test.py` runs the whole flat course from `src/circuit.py`, rebuilds every decision from the recorded states and replays each trial. Every command except the last two writes a new directory.
+
+```bash
+export FL_LAND=1 FL_PACK=1 FL_LEAD=runs/start01/0760.npz
+train=(--n 192 --h 36 --threads 6 --duration 460 --gamma .982 --lam .943)
+later=(--updates 1200 --level .5 --std .14 --endstd .07)
+python3 -B src/record.py blockstop blockstop01 "${train[@]}" --seed 91581 --updates 1600 \
+  --init runs/braker02/best.npz --std .20 --endstd .10
+python3 -B src/record.py blockstop blockstop02 "${train[@]}" --seed 91582 --updates 1600 \
+  --init runs/start01/0760.npz --std .20 --endstd .10
+FL_TURN=72,106 python3 -B src/record.py blockstop blockstop03 "${train[@]}" "${later[@]}" --seed 91583 \
+  --init runs/blockstop01/1320.npz
+FL_TURN=72,106 python3 -B src/record.py blockstop blockstop04 "${train[@]}" "${later[@]}" --seed 91584 \
+  --init runs/blockstop01/0960.npz
+FL_STRAIGHT=.3 python3 -B src/record.py blockstop blockstop05 "${train[@]}" "${later[@]}" --seed 91585 \
+  --init runs/blockstop01/1320.npz
+FL_STRAIGHT=.6 python3 -B src/record.py blockstop blockstop06 "${train[@]}" "${later[@]}" --seed 91586 \
+  --init runs/blockstop01/1320.npz
+unset FL_PACK FL_LEAD
+final=(--n 48 --seed 604187 --batch 12 --threads 5 --iterations 224 --corrections 22)
+python3 -B tests/circuit_test.py course-48 "${final[@]}" --keep 0 1 2 3
+python3 -B tests/circuit_test.py course-48-before "${final[@]}" --stop runs/braker02/best.npz
+python3 -B tests/circuit_test.py course-48-hard "${final[@]}" --set drop=8
+python3 -B tools/scorebook.py course
+PYTHONPATH=tools python3 -B tools/course_video.py media/bel-course.mp4 \
+  evaluation/course-48/pass.npz evaluation/course-48-before/first.npz
+unset FL_LAND
+```
+
+Development trials use `--seed 7311`, `7312` or `7313` with `--n 24`, `48` or `96` and other folder names. `--set key=value` changes one entry of the plan in `src/circuit.py`, such as the brake point `box`, the rate `drop` at which the request falls there, the second brake point `ease` and its rate `soft`. `--stop` and the other network options swap one frozen network. Keep `--batch 12`: the same start in a different batch follows a slightly different path. `tools/course_video.py` draws a silent stick-figure film of one saved trial with its lane map and station marks, and needs Pillow and ffmpeg.
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

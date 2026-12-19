@@ -38,3 +38,9 @@
 38-robust|stick02|Several starts|Each candidate flips from four starting conditions
 39-turn|spin01|Turn units|Opening out by how far the trunk has turned
 40-catch|catch01|Catching the landing|Balance after touchdown, practised on harder starts
+41-blocks|blockstop01|Braking from the blocks|A new braking network takes the body after the four-point start
+42-blocks2|blockstop02|Starting from the start network|The same lesson begun from the start network
+43-harder|blockstop03|Harder stops|Faster requests from the best checkpoint of run 41
+44-harder2|blockstop04|Harder stops, earlier parent|The same lesson from an earlier checkpoint
+45-lane|blockstop05|Staying in the lane|A cost for drifting sideways while braking
+46-lane2|blockstop06|A stronger lane cost|Twice the cost, and a worse stop

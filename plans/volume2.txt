@@ -21,3 +21,9 @@ stick01|5|598|0|91|Holding the landing|Rewarded for staying on the boots|78
 stick02|5|400|0|91|Several starts|Judged on four starting conditions|78
 spin01|5|400|0|91|Turn units|Opening out by how far he has turned|78
 catch01|5|300|0|91|Catching the landing|Balance after touchdown|78
+blockstop01|4|214|150|128|Braking from the blocks|A new network takes the stop after the start|72
+blockstop02|5|213|146|128|From the start network|The same lesson begun from the start network|72
+blockstop03|5|158|150|128|Harder stops|Faster requests from the best checkpoint|72
+blockstop04|1|159|143|128|An earlier parent|The same lesson from an earlier checkpoint|72
+blockstop05|4|146|164|128|Staying in the lane|A cost for drifting sideways while braking|72
+blockstop06|2|150|82|128|A stronger lane cost|Twice the cost, and a worse stop|72
