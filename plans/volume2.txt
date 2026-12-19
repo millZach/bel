@@ -37,3 +37,5 @@ box04|5|150|70|117|Onto the box, once more|A second lesson on the wider range|78
 dismount12|5|70|200|170|The flip behind the new jump|The wider range, with readings in flight|78
 dismount13|5|30|200|170|A landing aimed further forward|The target moved 4 cm ahead|78
 dismount14|5|30|200|170|The flip behind the last box jump|The flip used in the course test|78
+trench04|5|120|70|117|Across the trench, four seconds scored|A late sit-back now counts in practice|78
+dismount16|5|60|200|170|A flip told how strong he is|The speed of the last jump, fed to the launch|78

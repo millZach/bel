@@ -54,3 +54,5 @@
 54-dismount2|dismount12|The flip behind the new jump|The flip practised on the wider range, with its readings in flight
 55-dismount3|dismount13|A landing aimed further forward|The same short lesson with the landing target moved 4 cm ahead
 56-dismount4|dismount14|The flip behind the last box jump|A short lesson behind the final box jump, the flip used in the course test
+57-trench3|trench04|Across the trench, four seconds scored|The jump practised with the whole four seconds the course holds it in view, so a late sit-back counts
+58-dismount5|dismount16|A flip told how strong he is|The speed of his jump onto the box is fed to the launch of the flip. It landed no more flips

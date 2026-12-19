@@ -7,7 +7,7 @@ Nothing resets or steadies the body in between.
 """
 import numpy as np
 import vault
-from station import BOX, LANDING, MARGIN, OTHER, course_range, dismount
+from station import BOX, LANDING, MARGIN, OTHER, course_range, dismount, weak_end
 from terrain import Scan
 
 
@@ -80,11 +80,13 @@ def main():
     p.add_argument('--width', type=float, default=LANDING['width'])
     p.add_argument('--spin', type=float, default=LANDING['spin'], help='reward for a trunk that turns slowly as the boots arrive')
     p.add_argument('--sight', action='store_true', help='add the three flight readings to the starting flip. Their weights start at zero')
-    p.add_argument('--free', choices=['all', 'sight'], default='all', help='the weights the search may change')
+    p.add_argument('--heft', action='store_true', help='add the body reading to the starting flip: the speed of the jump onto the box, with its own weights on the launch units. They start at zero')
+    p.add_argument('--free', choices=['all', 'sight', 'heft'], default='all', help='the weights the search may change')
     p.add_argument('--stress', type=float, default=1., help='practice starts vary this many times as widely as the test starts')
     p.add_argument('--course', action='store_true', help='floor grip, motor strength and body weight vary as widely as in the course starts')
+    p.add_argument('--weak', type=float, default=0., help='share of the practice starts moved to weak motors under a heavy body. Needs --course')
     a = p.parse_args()
-    assert HULL == 'arena' and a.n % a.repeat == 0
+    assert HULL == 'arena' and a.n % a.repeat == 0 and (a.course or not a.weak)
     LANDING.update(ahead=a.ahead, width=a.width, spin=a.spin)
     n, h = a.n, a.h
     d = ROOT/'runs'/a.run
@@ -100,12 +102,17 @@ def main():
     net, center = Skill.read(a.init)
     if a.sight:
         net, center = net.extend(center, sight=1)
+    if a.heft:
+        net, center = net.extend(center, heft=1)
     center = np.asarray(center, 'd').ravel()
     # The search may be held to the weights of the flight readings. Every other weight then stays as the starting flip has it.
     open_ = np.ones(net.ndim, bool)
     if a.free == 'sight':
-        assert net.sight
+        assert net.sight and not net.heft
         open_[:-7*net.sight] = False
+    if a.free == 'heft':
+        assert net.heft
+        open_[:-7*net.heft] = False
 
     def whole(y):
         full = np.tile(center, (len(y), 1))
@@ -118,6 +125,8 @@ def main():
         c = setups(k, rs, a.stress)
         if a.course:
             course_range(c, rs)
+        if a.weak:
+            weak_end(c, rs, a.weak)
         return c, rs.uniform(0., 2*np.pi, k).astype('f'), (rs.uniform(.45, .75, k) + MARGIN['box']).astype('f')
 
     def run(b, y, c, ph, block):

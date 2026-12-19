@@ -13,6 +13,7 @@ from circuit import SPRINT, BRAKE, HALT, WALK, RUN, EASE
 from course import Batch, HULL, cadence, scan, command
 from medley import guide
 from air import Skill
+from body import MASS
 from station import Mark, MARGIN, TRENCH, BOX
 from terrain import Scan
 
@@ -109,6 +110,7 @@ class Slot:
         self.skill = skill
         self.w = np.asarray(weights, 'f').reshape(-1, skill.nc, 7)       # one set for every trial, or one per trial in training
         self.f = skill.start(n)
+        self.peak = np.zeros(n, 'f')
         if skill.spin or skill.sight:
             # A trial stands on the ground at its first decision, so no turn is added from this value.
             self.f['raw'] = np.zeros((n, 2), 'f')
@@ -116,6 +118,8 @@ class Slot:
     def act(self, rows, z, q, t, ground):
         f = {k: (x if x is None else x[rows]) for k, x in self.f.items()}
         w = self.w[rows] if len(self.w) > 1 else np.broadcast_to(self.w, (len(rows), self.skill.nc, 7))
+        # The fastest upward speed of the centre of mass while this skill has the body. The skill after it may read it.
+        self.peak[rows] = np.maximum(self.peak[rows], z[rows][:, :, 9]@MASS/MASS.sum())
         out = self.skill.act(z[rows], q[rows], t, w, f, ground=ground[rows])[0]
         for k, x in f.items():
             if x is not None:
@@ -153,9 +157,12 @@ def decide(actors, hands, look, plan, z, q, ph, t):
     hz = cadence(v)*(one - beta) + np.where(stage == SPRINT, velocity.freq(v), relay.freq(v))*beta
     clock = (ph + np.float32(2*np.pi/30.)*hz).astype('f')
     # The flip keeps the body after its time is up, so the last stand is the skill's own.
-    for slot, mask in zip(hands, (stage == LEAP, stage == MOUNT, stage >= FLIP)):
+    for k, (slot, mask) in enumerate(zip(hands, (stage == LEAP, stage == MOUNT, stage >= FLIP))):
         rows = np.flatnonzero(mask)
         if len(rows):
+            if k == 2 and slot.skill.heft:
+                # The flip is told how fast the body left the ground in the jump onto the box.
+                slot.f['heft'][rows] = hands[1].peak[rows]
             nxt[rows] = slot.act(rows, z, q, ((t - plan.go[rows])/30.).astype('f'), ground)
             clock[rows] = ph[rows]
     return nxt, clock, dict(pace=v, bearing=h, blend=beta, stage=stage, gate=plan.gate.copy(), measured=plan.mean.copy(),

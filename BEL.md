@@ -442,6 +442,41 @@ For every trial we rebuilt each request, each network output, each flight readin
 
 The count is 41, not 46, and it is one draw. Four of 47 fell at the trench here, against 2 of 92 in the development runs with the same jump. The flip landed 42 of 43 here and 85 of 90 there, and 89% on its fresh screen. Its checkpoint was the best of thirteen screened, and an early one: update 15 of 30. Two earlier flip lessons peaked early and then drifted down. Each run has one training seed. The jumps are standing jumps. Bel stops in front of each obstacle and waits 1.2 s, and the plan gives each skill four seconds. The skills had to practise on the spread of bodies they would meet. Trained on a narrower one they failed outside it, and nothing here says how they do beyond the course's range. A flip trained behind one box jump lost a tenth of its landings behind another. The plan reads distance, toe position and the ground under the boots from the simulator, and the flight readings come from its trunk rates and centre of mass. A real machine would have to estimate all of them. The stretch from 20 to 48 m still has no obstacle. The tiles have limits of their own: with 8 m/s of forward speed 3 of 264 dropped bodies passed through a tile, and a fallen body sinks into one. The test fails any trial with a joint 21 mm apart, and none came near it. Trials run in batches of 12, and a count belongs to its batches. The course film is a stick figure drawn from the recorded states. The run has not been rendered on the fitted body.
 
+### 57–58 · After the course test: the trench sit-back, and a flip that feels its body
+
+Everything in this chapter is development. No new test was counted and the course result is still 41 of 48. The plan still uses the networks of that test.
+
+| Run | Skill | Starts from | Change | Seed | Attempts |
+| --- | --- | --- | --- | ---: | ---: |
+| 57 | Trench | Run 51 update 150 | Practice scores all four seconds the course holds the jump, not the first three | 52075 | 46,080 |
+| 58 | Flip | Run 56 update 15 | A body reading from the jump onto the box, with 84 new weights on the launch. Only those are searched | 52077 | 28,800 |
+
+The two runs made 74,880 attempts and 20,954,880 decisions. One more flip lesson was stopped by hand after 17 updates and has no run number.
+
+**Practice scored three seconds of a four-second jump.** The jump trainer scored 91 decisions of the skill, 3.03 s. The course plan gives the jump 120. Three of the four trench falls in the course test came after 3.03 s, where no lesson had ever looked. Run 57 scores all 120. Its update 90 stayed up on 382 of the 384 starts it was picked on, against 368 for the jump of the test, and on 378 of 384 fresh ones against 373.
+
+Whole runs from the blocks show the difference better. These are 192 development starts on four seeds, with the box jump and the flip of the test behind each trench jump.
+
+| Trench jump | Cleared the trench | Fell there | Flips landed | Clean of 192 |
+| --- | ---: | ---: | ---: | ---: |
+| Run 51 update 150, the jump of the test | 182 of 187 | 6 | 170 of 181 | 169 |
+| Run 57 update 40 | 186 of 187 | 1 | 170 of 185 | 169 |
+| Run 57 update 90 | 187 of 187 | 0 | 171 of 187 | 170 |
+
+**The flip took back what the trench gave.** The trench falls are gone and the clean count did not move. Of the six starts that used to fall at the trench, three now run clean and three fall at the flip. Seven other starts that were clean now fall at the flip, and six that fell there are clean. Thirteen flips changed their outcome because a jump two stations earlier changed. Many of the flips that land have little to spare.
+
+**The flips are lost at the weak end.** Across the 553 flips of those twelve development runs, bodies with motor strength over weight below 0.95 landed 58 of 82. All the others landed 453 of 471. The 82 are the same starts met three times, about 27 different bodies. A flip that lands turns 306° in the air and touches down at 331°. A weak body on a slippery floor turns 246° to 288°, comes down with its heels at the box and falls forwards. A weak body on a grippy floor turns 299° and goes over backwards. A strong one that falls turns 314° to 322° and goes over backwards too.
+
+**Practising on weak bodies broke the strong ones.** The stopped lesson moved half its practice starts to weak motors under a heavy body. On 191 screened starts the weak end stayed where it was, 21 or 22 of 24. The strongest bodies went from 28 of 32 to 9 of 32 and the count from 183 to 117, with 55 of the 74 falls over backwards. One launch cannot serve both ends of the range. The flight readings act after the launch, and they do not have the reach to make up the difference.
+
+**What Bel can feel before he flips.** The flip needs to know the body before it launches. Motor stiffness scales with strength, so a standing knee should sag in proportion to weight over strength. It does, but the walker keeps balancing on the box and the sag is buried: the knees alone explain 4% of strength over weight, six leg joints together 64%. The jump onto the box says it far more clearly. The fastest upward speed of his centre of mass in that push, 1.26 m/s on average, explains 94% across 191 attempts.
+
+**A reading that did not help yet.** The flip now can take that speed as an input. It multiplies the twelve launch units through 84 weights of its own, which start at zero, so the same flip is unchanged until a lesson moves them. Run 58 searched only those 84. On the starts the test flip was picked on, the checkpoints that had moved stood 173 to 178 of 191 against 183. On a second set it stood 173 to 180 of 192 against 171. Over both sets its best checkpoint stood 357 of 383 against 354, which is no difference. The new weights reached 0.05 on average where the launch weights are near 1. Floor grip decides the weak end as much as strength does, and the jump speed does not carry grip (correlation 0.06).
+
+With the reading in the code, the counted course test was run again on its 48 starts and wrote the same trial records byte for byte. The six recorded worlds of the two runs hold 1,080 training attempts, and a late complete attempt from each was replayed from its archived commands and matched.
+
+Read these numbers as development. The 192 whole-run starts were used to compare three trench jumps and the screens to pick checkpoints, so none of them is a result. Run 57 update 90 is the trench jump for the next counted test. One lesson of 60 updates over 84 weights does not show that a body reading cannot help; it shows that this one did not. With the trench mended, about 5 of 192 runs still fall while easing down from the run, near 44 m, and the flip loses about 16 of 187, so 46 clean of 48 needs a flip that lands nearly every time.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

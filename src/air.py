@@ -21,6 +21,8 @@ def synergies():
   y[6,j+7]=t*.44
  return y
 MIX=synergies()
+# Upward speed of the centre of mass at the push of the jump onto the course's box: middle and spread over the course's bodies, m/s.
+RISE=(1.264,.08)
 def forward_lean(part):
  q=part[...,3:7];w,x,y,z=np.moveaxis(q,-1,0)
  return 2.*(w*x+y*z)
@@ -35,7 +37,7 @@ def sensors(o,z,floor=0.):
  return np.tanh(np.stack((3.5*(h-1.05),.52*o[:,14],1.4*lean,
     .70*o[:,18],.74*o[:,13],1.1*(uc-1.),.55*(o[:,34]+o[:,43]),.68*(2.-o[:,95]-o[:,113])),1))
 class Skill:
- def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61,land=0,hold=.6,spin=0,catch=0,sight=0):
+ def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61,land=0,hold=.6,spin=0,catch=0,sight=0,heft=0):
   self.base=base;self.policy=load(base);self.dims=self.policy.dims
   self.units=units;self.span=span;self.width=width
   self.centers=np.linspace(.068,span,units,dtype='f');self.feedback=feedback;self.blend=blend
@@ -55,11 +57,16 @@ class Skill:
   # strong or weak shows in them while there is still time to open or tuck.
   assert land or not sight
   self.sight=3 if sight else 0
-  self.nc=units+land+spin+8+self.catch+self.sight;self.ndim=7*self.nc
+  # Optional body reading. The fastest upward speed of the centre of mass in the jump before this skill shows
+  # how strong the motors are for the weight they carry. It gets its own weights on the launch units, so the
+  # launch can be shaped to the body. It is zero when no jump came before.
+  assert land or not heft
+  self.heft=units if heft else 0
+  self.nc=units+land+spin+8+self.catch+self.sight+self.heft;self.ndim=7*self.nc
  def start(self,n):
   if not self.land:return None
   return dict(stood=np.zeros(n,bool),air=np.zeros(n,'i'),flown=np.zeros(n,bool),down=np.full(n,-1.,'f'),
-    raw=None,turn=np.zeros((n,2),'f'),fly=np.zeros(n,bool))
+    raw=None,turn=np.zeros((n,2),'f'),fly=np.zeros(n,bool),heft=np.zeros(n,'f'))
  def phase(self,z,t,f):
   # A touchdown is any floor contact after four or more decisions in a row with nothing
   # on the floor, once the boots have carried the body. It is detected once per attempt.
@@ -94,14 +101,18 @@ class Skill:
   turn=.4*f['turn'][:,0]+.6*f['turn'][:,1]
   s=np.stack([(rate-13.)/5.,(tau-.22)/.15,(turn+rate*tau-5.9)/.8],1)
   return (np.clip(s,-2.,2.)*f['fly'][:,None]).astype('f')
- def extend(self,weights,land=0,hold=.6,spin=0,catch=0,sight=0):
-  # The same skill with new landing units, turn units, catch gains or flight readings. Their weights start at zero.
-  assert (land or spin or catch or sight) and not (land and self.land) and not (spin and self.spin) and not (catch and self.catch) and not (sight and self.sight)
-  w=np.asarray(weights).reshape(self.nc,7);a=self.units;b=a+self.land;c=b+self.spin;e=c+8;g=e+self.catch
+ def body(self,f):
+  # Centred on the jump onto the course's box and scaled to about one.
+  return np.where(f['heft']>0.,np.clip((f['heft']-RISE[0])/RISE[1],-2.5,2.5),0.).astype('f')
+ def extend(self,weights,land=0,hold=.6,spin=0,catch=0,sight=0,heft=0):
+  # The same skill with new landing units, turn units, catch gains, flight readings or a body reading. Their weights start at zero.
+  assert (land or spin or catch or sight or heft) and not (land and self.land) and not (spin and self.spin) and not (catch and self.catch) and not (sight and self.sight) and not (heft and self.heft)
+  w=np.asarray(weights).reshape(self.nc,7);a=self.units;b=a+self.land;c=b+self.spin;e=c+8;g=e+self.catch;i=g+self.sight
   grown=Skill(self.base,self.units,self.span,self.width,self.feedback,self.blend,self.land or land,
-    self.hold if self.land else hold,self.spin or spin,self.catch or catch,self.sight or sight)
+    self.hold if self.land else hold,self.spin or spin,self.catch or catch,self.sight or sight,self.heft or heft)
   rows=[w[:a],w[a:b] if self.land else np.zeros((land,7),w.dtype),w[b:c] if self.spin else np.zeros((spin,7),w.dtype),w[c:e],
-    w[e:g] if self.catch else np.zeros((grown.catch,7),w.dtype),w[g:] if self.sight else np.zeros((grown.sight,7),w.dtype)]
+    w[e:g] if self.catch else np.zeros((grown.catch,7),w.dtype),w[g:i] if self.sight else np.zeros((grown.sight,7),w.dtype),
+    w[i:] if self.heft else np.zeros((grown.heft,7),w.dtype)]
   return grown,np.concatenate(rows).ravel()
  def act(self,z,last,t,weights,flight=None,ground=None):
   ob,_=sense(z,last,0.,0.);ob[:,1:3]=0.
@@ -118,6 +129,7 @@ class Skill:
    stim=[p,signal*(self.feedback*mag)[:,None]]
    if self.catch:stim.append(signal*(self.feedback*caught)[:,None])
    if self.sight:stim.append(self.outlook(z,flight,floor))
+   if self.heft:stim.append(p[:,:self.units]*self.body(flight)[:,None])
    stim=np.concatenate(stim,1)
   else:
    p=clock(t,self.centers,self.width)
@@ -139,6 +151,7 @@ class Skill:
   if self.spin:kw=dict(kw,spin=self.spin)
   if self.catch:kw=dict(kw,catch=1)
   if self.sight:kw=dict(kw,sight=1)
+  if self.heft:kw=dict(kw,heft=1)
   np.savez_compressed(path,model=self.base,hash=hashlib.sha256(Path(self.base).read_bytes()).hexdigest(),
      weights=weights,units=self.units,span=self.span,width=self.width,feedback=self.feedback,blend=self.blend,**kw)
  @classmethod
@@ -147,7 +160,7 @@ class Skill:
   with np.load(path)as s:
    assert hashlib.sha256(Path(str(s['model'])).read_bytes()).hexdigest()==str(s['hash'])
    more=(int(s['land']),float(s['hold']),int(s['spin']) if 'spin' in s.files else 0,int(s['catch']) if 'catch' in s.files else 0,
-     int(s['sight']) if 'sight' in s.files else 0) if 'land' in s.files else ()
+     int(s['sight']) if 'sight' in s.files else 0,int(s['heft']) if 'heft' in s.files else 0) if 'land' in s.files else ()
    a=cls(str(s['model']),int(s['units']),*[float(s[k])for k in ['span','width','feedback','blend']],*more)
    return a,s['weights'].copy()
 def setups(n,rng,u):

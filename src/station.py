@@ -218,6 +218,17 @@ def course_range(c, rng):
     return c
 
 
+def weak_end(c, rng, share):
+    """Move a share of course-range practice starts to weak motors under a heavy body, where the flip off the box is lost most often.
+
+    Strength over weight is then .90 to .98. The course range itself runs from .90 to 1.12."""
+    k = len(c)
+    m = rng.uniform(size=k) < share
+    c[m, 1] = 1. + rng.uniform(-.06, -.02, k)[m]
+    c[m, 13] = 1. + rng.uniform(0., .05, k)[m]
+    return c
+
+
 def dismount(z, act, edge, phase=1.):
     """Score a backflip off the far end of the box. The flip rewards of the flat floor apply, and the soles must clear the edge."""
     import stick

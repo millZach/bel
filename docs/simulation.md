@@ -405,6 +405,31 @@ unset FL_TRACK FL_LAND
 
 Keep `--batch 12` here too. `tools/vault_video.py` draws a silent stick-figure film of one saved trial with the trench, the box, the lane map and the station marks, and needs Pillow and ffmpeg.
 
+### After the course test
+
+Development after the counted test. Runs 57 and 58 are `trench04` and `dismount16`. `--h 216` gives the jump trainer the 120 skill decisions the course plan holds a jump for; the earlier lessons scored 91. `--heft` adds the body reading to the flip: the fastest upward speed of the centre of mass while the jump onto the box had the body, centred and scaled by `air.RISE`, with 84 weights of its own on the twelve launch units that start at zero. `--free heft` holds the search to them. `--weak` moves a share of the course-range practice starts to weak motors under a heavy body.
+
+```bash
+export FL_TRACK=1 FL_LAND=1 FL_PACK=1
+python3 -B src/record.py station trench04 --task trench --init runs/trench03/0150.npz --seed 52075 --n 384 --h 216 --lead 96 \
+  --updates 120 --sigma .05 --threads 12 --repeat 16 --size 1 1 --level 1 --course --validate 10
+flip=(--mount runs/box04/0140.npz --init runs/dismount14/0015.npz --n 480 --h 382 --threads 12 --repeat 20 --validate 5 \
+  --ahead .17 --width .12 --spin 0 --course)
+python3 -B src/record.py dismount dismount15 "${flip[@]}" --seed 52076 --updates 60 --sigma .03 --free all --weak .5
+python3 -B src/record.py dismount dismount16 "${flip[@]}" --seed 52077 --updates 60 --sigma .05 --heft --free heft
+unset FL_PACK
+```
+
+`dismount15` was stopped by hand after update 17 and has no run number. The plan in `src/vault.py` still names the three networks of the counted test. These development runs put a `trench04` checkpoint in front of them on seeds 7312 to 7315, and the fresh trench screen used seeds 88135 and 88136.
+
+```bash
+python3 -B tests/station_screen.py trench runs/trench04/0090.npz runs/trench03/0150.npz --course --n 192 --seed 88135
+python3 -B tests/vault_test.py vault-dev --n 48 --seed 7314 --batch 12 \
+  --trench runs/trench04/0090.npz --mount runs/box04/0140.npz --flip runs/dismount14/0015.npz
+python3 -B tests/dismount_screen.py runs/dismount16/0050.npz --mount runs/box04/0140.npz --course --seed 9923
+unset FL_TRACK FL_LAND
+```
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.
