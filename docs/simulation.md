@@ -191,6 +191,56 @@ unset FL_LAND
 
 The initial hold lasts 21 decisions. Count release from the go signal to the first solver tick with both hand supports free. Track later hand strikes independently. The clean-start and lane checks still reject a fall. In the film the set position and the last 15 metres come from trial 0 of the same distance test.
 
+## Braking and the continuous transition
+
+Run 27 continues the 5.18 m/s runner with falling speed requests. The transition test gives the walking and running networks the same sensors and blends their requests by the requested speed alone. Both use the landing build. Every command except the last two writes a new directory.
+
+```bash
+export FL_LAND=1 FL_PACK=1
+python3 -B src/record.py brake brake01 --n 192 --h 36 --threads 6 \
+  --seed 57143 --updates 1200 --duration 400 --init runs/relay01/0480.npz \
+  --std .24 --endstd .11 --gamma .982 --lam .943
+unset FL_PACK
+common=(--n 48 --batch 12 --threads 5 --seed 927431 --iterations 224 --corrections 22
+  --top 5.18 --acc 1.42 --low .73 --high 1.10 --guide .18)
+python3 -B tests/medley_test.py transition-48-parent --run runs/relay01/0480.npz --brake .90 "${common[@]}"
+python3 -B tests/medley_test.py transition-48-brake --run runs/brake01/best.npz --brake .90 "${common[@]}"
+python3 -B tests/medley_test.py transition-48-brake-112 --run runs/brake01/best.npz --brake 1.12 "${common[@]}"
+python3 -B tools/scorebook.py transition
+python3 -B tools/transition_chart.py
+unset FL_LAND
+```
+
+Development trials use the default seed 3861 with `--n 12` or `--n 24` and other folder names. The test recomputes both networks and the blend at each decision, then replays every trial in a fresh world. The last command writes `evaluation/transition-48.html`, a playable side view and speed trace of the first trial of each runner.
+
+## Hard stops
+
+Runs 33 and 34 train a braking network behind the frozen run 27 sprint network. The test adds it with `--stop` and hands off by measured body speed with `--handoff body`. Every command except the last two writes a new directory.
+
+```bash
+export FL_LAND=1 FL_PACK=1 FL_LEAD=runs/brake01/best.npz
+python3 -B src/record.py braker braker01 --n 192 --h 36 --threads 6 \
+  --seed 91573 --updates 1200 --duration 460 --init runs/brake01/best.npz \
+  --std .20 --endstd .10 --gamma .982 --lam .943
+python3 -B src/record.py braker braker02 --n 192 --h 36 --threads 6 \
+  --seed 91574 --updates 1200 --duration 460 --init runs/braker01/best.npz --level .5 \
+  --std .16 --endstd .08 --gamma .982 --lam .943
+unset FL_PACK FL_LEAD
+common=(--n 48 --batch 12 --threads 6 --seed 927431 --iterations 224 --corrections 22
+  --top 5.18 --acc 1.42 --low .73 --high 1.10 --guide .18 --run runs/brake01/best.npz)
+net=runs/braker02/best.npz
+python3 -B tests/medley_test.py stop-48-gentle "${common[@]}" --brake .90
+python3 -B tests/medley_test.py stop-48-alone "${common[@]}" --brake 6.0
+python3 -B tests/medley_test.py stop-48-alone-body "${common[@]}" --brake 6.0 --handoff body
+python3 -B tests/medley_test.py stop-48-braker "${common[@]}" --brake 6.0 --handoff body --stop "$net"
+python3 -B tests/medley_test.py stop-48-braker-hard "${common[@]}" --brake 8.0 --handoff body --stop "$net"
+python3 -B tools/scorebook.py stopping
+python3 -B tools/transition_chart.py stop
+unset FL_LAND
+```
+
+Development trials use the default seed 3861 with `--n 12` or `--n 24` and other folder names. `src/halt.py`, `src/hardstop.py` and `src/steep.py` are the trainers of runs 28–32, which lost sprint speed. They take the same arguments as `brake`, with `FL_STOP` setting the reference ceiling of `hardstop`. The last command writes `evaluation/stop-48.html`, with the speed trace and a playable side view of the first trial with and without the braking network.
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

@@ -225,6 +225,66 @@ There are 863 active frames. The other 37 contain a 15-frame settling interval a
 
 The [trace extractor](tools/milestone_trace.py) regenerates sensor views, policy outputs and target angles from the saved runs. The [film checks](tests/milestones_check.py) verify the layers, cut order, contact sounds, time and frame hashes against those private recordings. Presentation code never supplies motion to the physics tests.
 
+### 27 · Learning to slow down
+
+The sprint networks had only practised speeding up. In the first transition trials the request fell back to 0.64 m/s while Bel was still moving at about 2 m/s. The walking network took over a body it could not hold, and every trial fell.
+
+Run 27 continued the 5.18 m/s runner from update 480 of run 17. The actor keeps its 21,845 parameters and its sensor inputs. In each practice attempt Bel walks, speeds up to a random top request of up to 5.4 m/s, holds it briefly and follows the request down at 0.66–1.70 m/s² to a walk of 0.49–0.89 m/s. The reward blends the walking score at low requests with the parent's running score at high ones. It adds a cost for moving faster than requested. Seed 57143, 192 worlds, 36 decisions per update, 1,200 updates and 32/7 solver iterations on the landing build. The run completed 36,889 attempts across 8,294,400 decisions. Development validation picked update 1120. All 18 of its validation runs sprinted, slowed and settled into a walk.
+
+The [transition test](EVALUATION.md#continuous-transitions) is one unbroken trial of 21.5 seconds. Bel walks, speeds up to a 5.18 m/s request, sprints for three seconds, slows down, walks, stops for 2.65 seconds and walks again. The steering network from run 09 handles walking and the stop. The runner takes over as the request rises through 0.73–1.10 m/s and hands back on the way down. One scalar blends the two sets of 21 requests. It depends only on the requested speed. No force, reset or repositioning is available.
+
+We chose the checkpoint and a 0.90 m/s² braking request on development starts. The selected runner passed 24 of 24 there at each of four requests from 0.80 to 1.12 m/s². A separate group of 12 had one fall at 1.12 m/s² and none at 0.90 m/s².
+
+| Runner in the transition test | Braking request | Passed | Stayed up | Sprint speed |
+| --- | ---: | ---: | ---: | ---: |
+| Parent, run 17 update 480 | 0.90 m/s² | 0/48 | 0/48 | 4.82 m/s |
+| Run 27, update 1120 | 0.90 m/s² | **48/48** | 48/48 | 4.41 m/s |
+| Run 27, update 1120 | 1.12 m/s² | 47/48 | 47/48 | 4.41 m/s |
+
+All three rows share 48 fresh starts from seed 927431, the landing build and 224/22 iterations. The 1.12 m/s² row is a harder secondary condition, and its trial is a second shorter. In the 48 passes Bel drifted 6.5 cm on average while stopped and 9.5 cm at most. Both boots were down for 98% of the stop. He took three or four steps after it and stayed within 48 cm of the lane centre. The parent kept running near 2 m/s as the request reached walking pace, and fell in every trial. The one miss at the harder rate fell a second after the hand-off back to the walking network.
+
+For each trial we recomputed both networks, the blend and all 21 requests at every decision, then replayed the motion in a fresh world. That covers 1,921,248 requests and 365,952 solver steps. The [144 trial records](results/transition.csv) keep every failure. The [three configuration records](results/transition.json) identify the weights and starts. The six recorded training worlds hold 1,173 attempts. A replay of filmed attempt 187 in world 001 matched across all 337 frames.
+
+Braking practice cost speed. At the same 5.18 m/s request the new runner sprints at 4.41 m/s where its parent held 4.82 m/s, and it takes longer to get there. On 12 separate standing starts both ran cleanly, at 4.39 and 4.81 m/s. The faster runners from runs 20 and 25 have not learned to brake. The stop itself belongs to the walking network. There is one training seed. The earliest development trials used the earlier contact settings. On the landing build the parent also fell in all six development starts.
+
+### 28–34 · Stopping hard
+
+Run 27 takes 4.8 seconds and 13.2 metres to come down from a sprint to 1 m/s. We asked for a faster stop by letting the speed request fall faster. On 12 development starts the same runner passed 12 at 1.5 and 2.0 m/s², 6 at 3.0 and none at 4.0. The body was not the limit. Once it started to slow it lost about 2.4 m/s every second. The falls came at the hand-off. The blend followed the request, so the walking network took over a body still moving at 1.6–2.4 m/s.
+
+The first change is to the hand-off. The blend now follows the larger of the request and a smoothed measurement of the body's own forward speed, which may only move down between requests. The walking network takes over once the body has slowed. With that change alone run 27 passed 12, 11, 9 and 1 of 12 development starts at 0.90, 3.0, 4.0 and 8.0 m/s².
+
+Five training runs then tried to teach one network to sprint and to stop hard. All five started from run 27 with 192 worlds, 1,200 updates of 36 decisions and 32/7 iterations on the landing build. Each used 8,294,400 decisions.
+
+| Run | Change | Seed | Attempts | What happened |
+| --- | --- | ---: | ---: | --- |
+| 28 | Requests fall at up to 5.5 m/s² | 60427 | 39,199 | Validation top speed fell from 3.5 to 1.6 m/s |
+| 29 | Reward follows a reference that falls at 3.5 m/s² at most | 73519 | 37,451 | 8 and 7 of 12 at 4 and 12 m/s² |
+| 30 | The same with a 4.5 m/s² reference | 73519 | 37,999 | 11 and 9 of 12 |
+| 31 | The fastest request rises while the body keeps up | 84067 | 36,725 | Reached 4.59 m/s². Top speed fell to about 2.6 m/s |
+| 32 | The same with another seed | 84068 | 36,493 | Reached the 5.0 m/s² cap. Top speed fell to about 1.2 m/s |
+
+The counts for runs 29 and 30 are development starts with the new hand-off and the checkpoint that validation picked. Every one of the five gave up sprint speed. A fall ends an attempt and forfeits the reward after it, and a body that arrives slower is easier to stop. Runs 29 and 30 sprinted at 3.95–4.23 m/s in development where run 27 holds 4.40 m/s, and they stopped no sooner than run 27 with the new hand-off. Runs 31 and 32 kept up with ever harder requests by no longer sprinting. We did not take them to the transition test.
+
+Runs 33 and 34 remove that option with a third network. Run 27 sprints, frozen, until the request first falls. A braking network then has the body until the request next rises. It has the same 21,845 parameters and sensors and began as a copy of run 27. It never controls the sprint, so it cannot arrive slower. In its practice attempts three of four requests fall at 1–12 m/s², and half of the attempts reach the top of the speed range. Run 33 used seed 91573 and completed 28,972 attempts. Validation picked update 720. Run 34 continued from it with seed 91574 and less exploration noise, and completed 28,559 attempts. Validation picked update 120.
+
+On 24 development starts run 34 passed 24 at both 6 and 8 m/s². Run 33 had passed 24 and 23 there, 20 at 12 m/s² and 22 at the gentle 0.90 m/s². With the hand-off by request it passed 4 of 12 at 6 m/s². The braking network and the new hand-off are both needed.
+
+We froze run 34 update 120, the hand-off by body speed and a 6 m/s² request before the final test, with 8 m/s² as a harder secondary condition. The [hard-stop test](EVALUATION.md#hard-stops) reuses the 48 starts of the transition test. No hard-stop development touched them.
+
+| Stopping from the sprint | Request | Hand-off | Passed | Stayed up | Time to 1 m/s | Distance |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Run 27 alone, gentle | 0.90 m/s² | request | 48/48 | 48/48 | 4.79 s | 13.20 m |
+| Run 27 alone | 6.0 m/s² | request | 0/48 | 0/48 | | |
+| Run 27 alone | 6.0 m/s² | body speed | 19/48 | 24/48 | 1.90 s | 5.42 m |
+| With the braking network | 6.0 m/s² | body speed | **47/48** | **48/48** | **1.36 s** | **3.75 m** |
+| With the braking network | 8.0 m/s² | body speed | 45/48 | 45/48 | 1.30 s | 3.61 m |
+
+Time and distance run from the first falling request until the body's quarter-second average speed is at 1 m/s. They cover the trials that stayed up. With the braking network the 48 times ranged from 1.13 to 1.70 s and the longest distance was 4.36 m. Bel entered the stop at 4.40 m/s and lost 2.52 m/s every second on average. The sprint is unchanged at 4.41 m/s with 45% of it airborne, because the same frozen network runs it in every row. In the main row he drifted 6.1 cm on average while stopped, kept both boots down for 98% of the stop and took three or four steps after it.
+
+The one miss stayed on its feet and drifted 28.7 cm during the stop, past the 15 cm limit. At 8 m/s² three trials fell. For each trial we recomputed all three networks, the blend, the measured speed and the choice of network at every decision, then replayed the motion in a fresh world. That covers 2,728,656 requests and 519,744 solver steps. The [240 trial records](results/stopping.csv) keep every failure. The [five configuration records](results/stopping.json) identify the weights and starts. The six recorded worlds of the seven runs hold 7,761 training attempts. One late attempt from each run was replayed from its archived commands, and all seven matched.
+
+The request falls at 6 m/s² and the body slows at about 2.5. The stop is quicker because the walking network waits for the body, and because the braking network holds the body up while it slows. The hand-off reads the forward speed of the centre of mass from the simulator. A real machine would have to estimate it. Gentle requests are better left to run 27 alone. Requests above about 8 m/s² fail on the route. The request starts toward zero 1.3 seconds after it reaches walking pace, before the body has slowed. The sprint is still run 27's 4.41 m/s, and the faster runners from runs 20 and 25 have not been paired with a braking network. Each run has one training seed, apart from the pair 31 and 32.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

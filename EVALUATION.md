@@ -76,6 +76,20 @@ Give two policies the same observations. Blend the 21 filtered requests with a s
 
 Require at least 0.40 m/s in both walking intervals, more than 3.85 m/s while running and over 9.5% genuine flight during that interval. During the central stop window require under 15 cm of displacement, mean absolute forward speed below 0.14 m/s and both boots in support for over 75% of the samples. At least two more steps must follow. The robot stays within 61 cm of the lane center, stays upright, and avoids all non-boot contacts. Recompute both networks, the blend and every solver tick. No repositioning is allowed.
 
+The frozen test uses the landing build with 224/22 iterations. Train the braking runner on the same build at 32/7. Choose the checkpoint, braking request and blend range on development starts from seed 3861. The selected settings are update 1120 of brake01, a 0.90 m/s² braking request and a blend between 0.73 and 1.10 m/s of requested speed. Run the parent runner on the same 48 starts as the control. A 1.12 m/s² braking request is a harder secondary condition. Count 46 of 48 passes as repeatable. Development trials from December 17 used the earlier contact settings.
+
+## Hard stops
+
+Use the transition route, its 48 starts at seed 927431 and its pass rule unchanged. Only the braking request, the hand-off and the networks differ. The request falls at 6 m/s² in the main condition and 8 m/s² in the harder one.
+
+The hand-off by body speed blends the walking and running requests by a gate speed in place of the requested speed. At each decision the gate is the larger of the request and the smaller of the previous gate and the measured speed. The measured speed is the forward speed of the centre of mass, smoothed with a gain of 0.2 per decision. Only a rising request can raise the gate, and the gate never falls below the request. The walking network therefore takes over once the body has slowed.
+
+A braking network is a third actor with the same sensors. The sprint network holds the running side of the blend until the request first falls. The braking network holds it from that decision until the request next rises. Train it on bodies that the frozen sprint network brought up to speed, so its training cannot change the sprint.
+
+Report how the body slowed alongside the pass count. Measure from the first falling request until the quarter-second average speed of the centre of mass is at 1 m/s. Give the time, the distance, the entry speed and the mean deceleration for trials that stayed up. These are reported only and are no part of the pass rule.
+
+Choose the braking checkpoint, the main rate and the hand-off on development starts from seed 3861. The selected settings are update 120 of braker02 behind `brake01/best` and `nav01/best`, the hand-off by body speed and 6 m/s². Run four controls on the same starts: the gentle 0.90 m/s² request, the sprint network alone at 6 m/s² with each hand-off, and the braking network at 8 m/s². The braking network must leave the walk and sprint measurements of every start unchanged. Recompute all three networks, the measured speed, the blend and the choice of network at each decision, then replay every trial. Count 46 of 48 passes as repeatable.
+
 ## Uneven surfaces
 
 The six courses share 48 initial states at seed 720983, a 0.63 m/s request and 16 simulated seconds per attempt. They include a flat surface, a 6° incline and descent, 22 uneven slabs varying by up to 32 mm above and below level, five raised bars 62 mm high, five 63 mm steps up and down, and a mixed course. The offset and selected lengths vary. Use the same actual collision geometry and initial states across controllers. The probe version reads ideal heights under the pelvis, under both boots and at six distances ahead. It has no view of the remaining route.

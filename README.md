@@ -30,6 +30,8 @@ This evaluates one control decision. The [full simulation](docs/simulation.md) a
 | Four-point track start with revised contact prediction | 48 of 48 fresh 100 m finishes in lane, mean 17.83 s | [Starts and finishes](results/starts.csv) |
 | Same-width upright sprint after additional training | 46 of 48 short tests in lane, mean 15.42 mph among passes | [Speed and network size](results/capacity.csv) |
 | Four-point start with a transfer to the faster runner | 48 of 48 in lane over 100 m, mean 15.71 s. Three falls in a separate set of 48 short trials. | [Paired starts](results/transfer.csv) |
+| Walk, sprint, slow down, stop and walk again in one trial | 48 of 48 fresh starts after braking practice. 0 of 48 with the earlier runner. | [Paired transitions](results/transition.csv) |
+| Stop hard from a sprint in the same trial | 47 of 48 with a separate braking network, all 48 upright. Sprint to 1 m/s in 1.36 s over 3.75 m, against 4.79 s and 13.20 m. | [Paired stops](results/stopping.csv) |
 | Remember one direction for 10 s, then turn | 48 of 48 turns, falling to 24 of 48 with the memory cell cleared | [Matched cues at three delays](results/recall.csv) |
 
 The most useful failure so far was a visible limp. Increasing the solver iterations changed the timing even with frozen weights. Additional training improved heel recovery and arm drive. The revised sprint has a mean absolute gap of 3.13 ms between left and right step durations. The [notebook](BEL.md) describes the controls, remaining failures and the separate FlyWire experiment.

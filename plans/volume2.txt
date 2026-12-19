@@ -7,3 +7,11 @@ instant01|1|113|147|94|No memory carry|Cleared at each decision|66
 plain01|2|93|108|94|More practice|Original network on slick ground|59
 speed02|4|135|158|112|Sprint training|More practice at higher speeds|72
 speedwide|0|127|158|112|A wider network|Same training budget|72
+brake01|0|187|150|128|Braking|Slowing from a sprint to a walk|72
+halt01|1|120|100|128|Hard braking|A quick stop from a slower sprint|72
+hardstop01|0|111|110|128|A reachable target|Scored against a slowdown the body can follow|72
+hardstop02|4|122|125|128|A steeper target|The same lesson with a higher ceiling|72
+steep01|5|174|105|128|Rising ceiling|Harder requests while the body keeps up|72
+steep02|2|116|195|128|Second seed|The sprint fades as the requests harden|72
+braker01|4|96|120|128|Braking network|A second network takes the stop|72
+braker02|3|91|125|128|Hard stop|From a sprint to walking pace in 1.6 seconds|72

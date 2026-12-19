@@ -239,6 +239,80 @@ class PublicChecks(unittest.TestCase):
                         if group == "hundred":
                             self.assertTrue(0. < float(row["time100_s"]) <= 23.)
 
+    def test_transitions(self):
+        import json
+        reports = json.loads((ROOT/"results/transition.json").read_text(encoding="utf8"))
+        self.assertEqual(["parent","brake","brake-112"], [r["group"] for r in reports])
+        self.assertEqual([.9, .9, 1.12], [r["brake"] for r in reports])
+        self.assertEqual({927431}, {r["seed"] for r in reports})
+        self.assertEqual(1, len({r["starts_sha256"] for r in reports}))
+        self.assertEqual(1, len({r["walk_sha256"] for r in reports}))
+        self.assertEqual(reports[1]["run_sha256"], reports[2]["run_sha256"])
+        self.assertNotEqual(reports[0]["run_sha256"], reports[1]["run_sha256"])
+        data = rows("transition")
+        self.assertEqual(144, len(data))
+        passed, first_walk = {}, {}
+        for report in reports:
+            trials = [r for r in data if r["group"] == report["group"]]
+            self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+            self.assertEqual(report["actions_verified"], 48*21*round(30*report["seconds"]))
+            passed[report["group"]] = sum(int(r["passed"]) for r in trials)
+            for r in trials:
+                # The walker alone drives the opening walk, so paired starts must agree there.
+                self.assertEqual(r["walk_mps"], first_walk.setdefault(r["id"], r["walk_mps"]))
+                self.assertLess(float(r["worst_excess_Nm"]), .02)
+                good = (r["upright"] == "1" and float(r["walk_mps"]) > .40 and float(r["run_mps"]) > 3.85
+                        and float(r["after_mps"]) > .40 and float(r["flight"]) > .095 and float(r["peak_side_m"]) < .61
+                        and int(r["restarted_steps"]) >= 2 and float(r["pause_m"]) < .15
+                        and float(r["still_mps"]) < .14 and float(r["boots"]) > .75)
+                self.assertEqual(int(r["passed"]), int(good))
+        self.assertEqual({"parent": 0, "brake": 48, "brake-112": 47}, passed)
+
+    def test_stopping(self):
+        import json
+        reports = json.loads((ROOT/"results/stopping.json").read_text(encoding="utf8"))
+        shared = json.loads((ROOT/"results/transition.json").read_text(encoding="utf8"))[1]
+        self.assertEqual(["gentle","alone","alone-body","braker","braker-hard"], [r["group"] for r in reports])
+        self.assertEqual([.9, 6., 6., 6., 8.], [r["brake"] for r in reports])
+        self.assertEqual(["request","request","body","body","body"], [r["handoff"] for r in reports])
+        self.assertEqual([None, None, None], [r["stop_sha256"] for r in reports[:3]])
+        self.assertTrue(reports[3]["stop_sha256"] and reports[3]["stop_sha256"] == reports[4]["stop_sha256"])
+        for report in reports:
+            # Same 48 starts, walking network and sprint network as the transition test.
+            for key in ("seed", "starts_sha256", "walk_sha256", "run_sha256"):
+                self.assertEqual(shared[key], report[key])
+        data = rows("stopping")
+        self.assertEqual(240, len(data))
+        passed, upright, first_walk, first_run = {}, {}, {}, {}
+        for report in reports:
+            trials = [r for r in data if r["group"] == report["group"]]
+            self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+            self.assertEqual(report["actions_verified"], 48*21*round(30*report["seconds"]))
+            self.assertEqual(report["physics_steps_verified"], 48*4*round(30*report["seconds"]))
+            passed[report["group"]] = sum(int(r["passed"]) for r in trials)
+            upright[report["group"]] = sum(int(r["upright"]) for r in trials)
+            for r in trials:
+                self.assertEqual((str(report["brake"]), report["handoff"]), (str(float(r["brake"])), r["handoff"]))
+                # The braking network only takes over once the request falls, so the walk and sprint match across groups.
+                self.assertEqual(r["walk_mps"], first_walk.setdefault(r["id"], r["walk_mps"]))
+                self.assertEqual(r["run_mps"], first_run.setdefault(r["id"], r["run_mps"]))
+                self.assertLess(float(r["worst_excess_Nm"]), .02)
+                good = (r["upright"] == "1" and float(r["walk_mps"]) > .40 and float(r["run_mps"]) > 3.85
+                        and float(r["after_mps"]) > .40 and float(r["flight"]) > .095 and float(r["peak_side_m"]) < .61
+                        and int(r["restarted_steps"]) >= 2 and float(r["pause_m"]) < .15
+                        and float(r["still_mps"]) < .14 and float(r["boots"]) > .75)
+                self.assertEqual(int(r["passed"]), int(good))
+                slowing = [r[k] for k in ("entry_mps", "slow_s", "slow_m", "decel_mps2")]
+                # Time and distance to slow exist only for trials that stayed up.
+                self.assertEqual([r["upright"] == "1"]*4, [bool(x) for x in slowing])
+                if r["upright"] == "1":
+                    self.assertAlmostEqual(float(r["decel_mps2"]), (float(r["entry_mps"])-1.)/float(r["slow_s"]), delta=1e-4)
+        self.assertEqual({"gentle": 48, "alone": 0, "alone-body": 19, "braker": 47, "braker-hard": 45}, passed)
+        self.assertEqual({"gentle": 48, "alone": 0, "alone-body": 24, "braker": 48, "braker-hard": 45}, upright)
+        slow = lambda g, k: mean(float(r[k]) for r in data if r["group"] == g and r[k])
+        self.assertLess(slow("braker", "slow_s"), .3*slow("gentle", "slow_s"))
+        self.assertLess(slow("braker", "slow_m"), .3*slow("gentle", "slow_m"))
+
     def test_highlight_index(self):
         def read_plan(name):
             path = ROOT/"plans"/(name+".txt")

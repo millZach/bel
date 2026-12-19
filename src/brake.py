@@ -5,12 +5,17 @@ the same 128 -> 96 -> 80 -> 21 feedback network. No pushes or root edits.
 import numpy as np
 import sprint,train,relay,rollout
 from course import evaluate,nav_reward
-from env import SCALE,BASE,up
+from env import Batch,rest,SCALE,BASE,up
+from body import HULL
 from medley import route
+SOLVE=(32,7)                       # solver iterations of the other landing-build sprint runs
 class School(relay.Speed):
  def __init__(self,n,seed,threads,horizon):
   self.slow=np.zeros(n,'f');self.brake=np.zeros(n,'f');self.turn=np.zeros(n,'i');self.rate=np.zeros(n,'f')
-  super().__init__(n,seed,threads,horizon)
+  self.n=n;self.b=Batch(n,threads,*SOLVE);self.rng=np.random.default_rng(seed);self.horizon=horizon
+  self.level=0.;self.phase=np.zeros(n,'f');self.v=self.phase.copy();self.cap=self.phase.copy();self.slope=self.phase.copy()
+  self.ct=np.zeros(n,'i');self.limit=self.ct.copy();self.target=rest(n);self.time=self.ct.copy()
+  self.reset(np.ones(n,bool))
  def reset(self,mask):
   super().reset(mask);n=mask.sum()
   if not n:return
@@ -19,9 +24,9 @@ class School(relay.Speed):
   cap=g.uniform(1.34+.61*u,3.34+2.07*u,n)
   short=g.random(n)<(.38-.16*u)
   cap[short]=g.uniform(.77,1.93,short.sum())
-  cap[g.random(n)<.21]=g.uniform(3.94,5.32)
+  top=g.random(n)<.21;cap[top]=g.uniform(3.94,5.32,top.sum())
   self.cap[mask]=cap;self.slope[mask]=g.uniform(.95,1.69,n)
-  self.brake[mask]=g.uniform(.66,1.31+.39*u,n);self.slow[mask]=g.uniform(.49,.89,n)
+  self.brake[mask]=g.uniform(.66,1.31+.39*u,n);self.slow[mask]=np.minimum(g.uniform(.49,.89,n),cap)
   self.time[mask]=g.integers(3,33,n)
   up_until=self.time[mask]+np.maximum(1,(30*(cap-self.v[mask])/self.slope[mask]).astype(int))
   self.turn[mask]=up_until+g.integers(4,46,n)
@@ -46,7 +51,8 @@ class School(relay.Speed):
 
 def fitness(z,o,r,last,change,level):
  walk,bad=nav_reward(z,o,r,last,change,level)
- run,failed=sprint.fitness(z,o,r,last,change,level)
+ # The parent's own running reward keeps its stride and arm drive, and matches its value network.
+ run,failed=relay.force(z,o,r,last,change,level)
  speed=o[:,0];fast=np.clip((speed-.86)*1.06,0.,1.)
  u=np.clip((speed-1.72)*.53,0.,1.)
  score=(1.-fast)*walk+fast*run
@@ -74,7 +80,7 @@ def validate(actor,stage=1.):
   values.append(v[:round(ix[5]*30)]);length.append(ix)
  size=max(map(len,values))
  sp=np.stack([np.pad(x,(0,size-len(x)),mode='edge')for x in values],1)
- b=evaluate(actor,c,sp,np.zeros_like(sp),phase,3,False,relay.servo,relay.observe,relay.freq)
+ b=evaluate(actor,c,sp,np.zeros_like(sp),phase,3,False,relay.servo,relay.observe,relay.freq,iterations=SOLVE[0],corrections=SOLVE[1])
  rows=[]
  for i,ix in enumerate(length):
   f=rollout.episode(b,i);z=f['state'];forw=-f['info'][:,4];h=z[:,0,2]
@@ -88,6 +94,7 @@ def validate(actor,stage=1.):
   rows.append([alive,peak,end,flight,err,ok,points])
  return np.mean(rows,0)
 if __name__=='__main__':
+ if HULL!='landing':raise ValueError('use FL_LAND=1')
  train.Walk=School;train.Agent=relay.Elastic;train.validate=validate
  train.valid_columns='upright peak end_speed flight speed_error passed score'
  train.rating=lambda res:res[-1];train.main()

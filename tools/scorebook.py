@@ -157,8 +157,77 @@ def transfer():
     (ROOT/'results/transfer.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
 
 
+def transition():
+    """Export the paired walk, sprint, stop and restart trials with their frozen settings."""
+    import hashlib
+    rows = []
+    manifests = []
+    for group, runner, brake in (('parent','runs/relay01/0480.npz',.90), ('brake','runs/brake01/best.npz',.90),
+                                 ('brake-112','runs/brake01/best.npz',1.12)):
+        d = ROOT/'evaluation'/('transition-48-'+group)
+        meta = json.loads((d/'results.json').read_text())
+        assert (meta['n'], meta['seed'], meta['geometry']) == (48, 927431, 'landing')
+        assert (meta['iterations'], meta['corrections']) == (224, 22)
+        assert (meta['walk'], meta['run']) == ('runs/nav01/best.npz', runner)
+        frozen = select(meta, 'top acc brake low high guide')
+        assert frozen == dict(top=5.18, acc=1.42, brake=brake, low=.73, high=1.10, guide=.18)
+        for key in ('walk','run'):
+            assert meta[key+'_sha256'] == hashlib.sha256((ROOT/meta[key]).read_bytes()).hexdigest()
+        decisions = round(30*meta['onsets_s'][-1])
+        assert meta['actions_verified'] == 48*21*decisions and meta['physics_steps_verified'] == 48*4*decisions
+        manifests.append(dict(group=group, seed=meta['seed'], geometry=meta['geometry'], iterations=meta['iterations'],
+            corrections=meta['corrections'], walker=meta['walk'], runner=meta['run'], **frozen, seconds=decisions/30.,
+            **select(meta, 'starts_sha256 walk_sha256 run_sha256 actions_verified physics_steps_verified')))
+        trials = read(d/'scores.csv')
+        assert [int(r['index']) for r in trials] == list(range(48))
+        for r in trials:
+            rows.append(dict(group=group, brake=brake, id=r['index'], **select(r,
+                'passed upright walk_mps run_mps after_mps pause_m still_mps boots restarted_steps flight '
+                'peak_side_m travel joint_mm peak_motor_fraction worst_excess_Nm')))
+    assert len({m['starts_sha256'] for m in manifests}) == len({m['walk_sha256'] for m in manifests}) == 1
+    save('transition', rows)
+    (ROOT/'results/transition.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
+def stopping():
+    """Export the paired hard-stop trials. They share the 48 starts of the transition test."""
+    import hashlib
+    rows = []
+    manifests = []
+    net = 'runs/braker02/best.npz'
+    shared = json.loads((ROOT/'results/transition.json').read_text(encoding='utf8'))[1]
+    for group, brake, handoff, stop in (('gentle', .90, 'request', None), ('alone', 6., 'request', None), ('alone-body', 6., 'body', None),
+                                        ('braker', 6., 'body', net), ('braker-hard', 8., 'body', net)):
+        d = ROOT/'evaluation'/('stop-48-'+group)
+        meta = json.loads((d/'results.json').read_text())
+        assert (meta['n'], meta['seed'], meta['geometry']) == (48, 927431, 'landing')
+        assert (meta['iterations'], meta['corrections']) == (224, 22)
+        assert (meta['walk'], meta['run'], meta['stop'], meta['handoff']) == ('runs/nav01/best.npz', 'runs/brake01/best.npz', stop, handoff)
+        frozen = select(meta, 'top acc brake low high guide')
+        assert frozen == dict(top=5.18, acc=1.42, brake=brake, low=.73, high=1.10, guide=.18)
+        for key in ('walk', 'run') + (('stop',) if stop else ()):
+            assert meta[key+'_sha256'] == hashlib.sha256((ROOT/meta[key]).read_bytes()).hexdigest()
+        assert (meta['starts_sha256'], meta['walk_sha256'], meta['run_sha256']) == (shared['starts_sha256'], shared['walk_sha256'], shared['run_sha256'])
+        decisions = round(30*meta['onsets_s'][-1])
+        assert meta['actions_verified'] == 48*21*decisions and meta['physics_steps_verified'] == 48*4*decisions
+        manifests.append(dict(group=group, seed=meta['seed'], geometry=meta['geometry'], iterations=meta['iterations'],
+            corrections=meta['corrections'], walker=meta['walk'], runner=meta['run'], braker=stop, handoff=handoff, **frozen, seconds=decisions/30.,
+            **select(meta, 'starts_sha256 walk_sha256 run_sha256 actions_verified physics_steps_verified'), stop_sha256=meta.get('stop_sha256')))
+        trials = read(d/'scores.csv')
+        assert [int(r['index']) for r in trials] == list(range(48))
+        for r in trials:
+            # The four slowing columns are empty for a trial that fell.
+            slowing = {k: ('' if r[k] == 'nan' else r[k]) for k in 'entry_mps slow_s slow_m decel_mps2'.split()}
+            assert all(slowing.values()) == (r['upright'] == '1') or not any(slowing.values())
+            rows.append(dict(group=group, brake=brake, handoff=handoff, id=r['index'], **select(r,
+                'passed upright walk_mps run_mps after_mps pause_m still_mps boots restarted_steps flight '
+                'peak_side_m travel joint_mm peak_motor_fraction worst_excess_Nm'), **slowing))
+    save('stopping', rows)
+    (ROOT/'results/stopping.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
 if __name__=='__main__':
-    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer}
+    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping}
     p = argparse.ArgumentParser()
     p.add_argument('group', choices=groups)
     groups[p.parse_args().group]()

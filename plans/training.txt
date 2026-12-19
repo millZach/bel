@@ -24,3 +24,11 @@
 24-practice|plain01|Practice|Original walker learning on slippery floors
 25-speed|speed02|Sprint training|More practice at higher speeds
 26-width|speedwide|A wider network|Matched practice with more neurons
+27-brake|brake01|Braking|Following a falling speed request down to a walk
+28-halt|halt01|Hard braking|Requests that fall faster than the body can slow
+29-ceiling|hardstop01|A reachable target|Scored against a slowdown the body can follow
+30-ceiling2|hardstop02|A steeper target|The same lesson with a higher ceiling
+31-steep|steep01|Rising ceiling|Harder requests while the body keeps up
+32-steep2|steep02|Rising ceiling, second seed|The requests reach their cap and the sprint fades
+33-braker|braker01|Braking network|A second network takes over when the request falls
+34-braker2|braker02|Braking network, continued|More practice from the best braking checkpoint
