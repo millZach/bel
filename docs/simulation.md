@@ -430,6 +430,14 @@ python3 -B tests/dismount_screen.py runs/dismount16/0050.npz --mount runs/box04/
 unset FL_TRACK FL_LAND
 ```
 
+The counted tests of both course stages ran the networks through `local/blas.so`. These two commands run the same starts with NumPy's multiply. They are a check of how far a count moves with the rounding, not counted tests: the flat course ran 45 clean against 46, and the course with the trench, the box and the flip 46 against 41. A checkout without `local/blas.so` takes the NumPy path by default, so it reproduces these two and not the recorded trial tables.
+
+```bash
+FL_NUMPY_ONLY=1 FL_LAND=1 python3 -B tests/circuit_test.py course-48-numpy \
+  --n 48 --seed 604187 --batch 12 --threads 5 --iterations 224 --corrections 22
+FL_NUMPY_ONLY=1 FL_TRACK=1 FL_LAND=1 python3 -B tests/vault_test.py vault-48-numpy --n 48 --seed 815263 --batch 12 --threads 4
+```
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

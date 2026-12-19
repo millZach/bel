@@ -475,6 +475,17 @@ Whole runs from the blocks show the difference better. These are 192 development
 
 With the reading in the code, the counted course test was run again on its 48 starts and wrote the same trial records byte for byte. The six recorded worlds of the two runs hold 1,080 training attempts, and a late complete attempt from each was replayed from its archived commands and matched.
 
+**The same 48 starts, counted twice.** The networks multiply their matrices with a local library when the machine has one and with NumPy when it does not. The two round the last digit differently. Over a 50 s run that is enough to send a trial another way: by the 48 m line the two versions of a run were 0.24 s apart on average, and their flips turned 5° apart. Run again with NumPy, the 48 starts of the course test were clean in 46 where the counted run had 41. None of the seven failures came back. Two other starts failed, one at the trench and one at the flip, and 39 starts were clean both times. The flat course of runs 41 to 46 went the other way on its 48 starts, 45 against the 46 it was counted at, with 43 clean both times.
+
+| Same starts, same weights | Local library, as counted | NumPy multiply |
+| --- | ---: | ---: |
+| Flat course, clean of 48 | 46 | 45 |
+| Trench, box and flip, clean of 48 | 41 | 46 |
+| Fell at the trench | 4 | 1 |
+| Flips landed | 42 of 43 | 46 of 47 |
+
+Each version repeats itself exactly. Clean copies of both course commits ran their counted tests again with the local library and wrote the same trial records byte for byte. The counted result stays 41 of 48, because that run was fixed before it was made and the NumPy run was not. It does mean one count of 48 cannot say whether this course is at 41 or at 46, and that a failure in a run this long belongs to chance as much as to its start. Across every whole run made with these three networks, the two above and the 192 development runs, 256 of 288 were clean, which is 89%.
+
 Read these numbers as development. The 192 whole-run starts were used to compare three trench jumps and the screens to pick checkpoints, so none of them is a result. Run 57 update 90 is the trench jump for the next counted test. One lesson of 60 updates over 84 weights does not show that a body reading cannot help; it shows that this one did not. With the trench mended, about 5 of 192 runs still fall while easing down from the run, near 44 m, and the flip loses about 16 of 187, so 46 clean of 48 needs a flip that lands nearly every time.
 
 ### Ideas for later
