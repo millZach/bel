@@ -56,6 +56,20 @@ A **planted landing** must additionally satisfy all three checks below. These ar
 
 The 30 Hz version guides training and retrospective screening only. A passing camera sample needs a separate 120 Hz test. Keep the nominal trial separate from randomized starts. Record every miss in `landings.csv`. A value of 180° is the failure value when either boot never arrives in the 75 ms window.
 
+### Landing the backflip
+
+The landing runs keep the walking actor and the seven channels of run 19. They train on the landing build at 224/22, so practice and test use the same contact solver. Three optional parts of the skill stay off unless a checkpoint names them, and their weights start at zero, so a grown checkpoint first reproduces its parent.
+
+- **Landing units** are radial units over the time since touchdown. The launch units stop there. A touchdown is the first floor contact after four or more decisions in a row with nothing on the floor, once the boots have carried the body.
+- **Turn units** are radial units over the backward turn of the trunk since the boots left the floor, 40% pelvis and 60% chest, added up between decisions. They are active only in the air.
+- **Catch gains** are a second set of weights on the same eight feedback signals. They are active only while the landing units are.
+
+Training may judge each candidate on one unvaried and several varied starts, and may draw the varied starts wider than the tested spread. The test spread stays fixed: friction 0.93 ± 0.096, weight ± 3.5%, motor strength ± 4.5%, pitch ± 0.021 rad, roll ± 0.018 rad, yaw ± 0.037 rad and a starting velocity within ± 0.035 and ± 0.036 m/s.
+
+Use seed 6211 with 32 starts and seed 6212 with 96 starts during development. The 17 validation starts inside a training run use three quarters of the spread and miss the falls at its edges, so pick a checkpoint on development starts. Choose between finished checkpoints with seed 6213 and 192 starts. Freeze the checkpoint before the final test.
+
+The final test uses seed 583417 with 48 varied starts and one unvaried start. Count planted landings among the 48 and report the unvaried start separately. Call the landing repeatable at 46 of 48. Run the earlier stages on the same starts as controls: run 19, then the frozen checkpoint of each landing run.
+
 ## Faster running with the same motors
 
 Use the standing runner at update 1400 of velocity01 as a parent for two equal training budgets. The 96 × 80 and 160 × 128 hidden layers both start with the parent's mapping, within floating point precision. Use seed 61739, 192 worlds, 36 decisions per update and 1,000 updates per actor. Keep the 20,225-weight critic and the action limits fixed. The landing build runs 32/7 solver iterations for training. Evaluate at 224/22. Select the checkpoint from the separate 18-run validation group. Changes to cadence and target velocity are control inputs. Keep actual speed separate from the request.

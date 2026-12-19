@@ -32,3 +32,9 @@
 32-steep2|steep02|Rising ceiling, second seed|The requests reach their cap and the sprint fades
 33-braker|braker01|Braking network|A second network takes over when the request falls
 34-braker2|braker02|Braking network, continued|More practice from the best braking checkpoint
+35-cushion|cushion01|A softer landing|Rewarded for level soles and a gentle touchdown
+36-landing|cushion02|Landing units|A response that starts when the boots touch down
+37-stick|stick01|Holding the landing|Rewarded for staying on the boots
+38-robust|stick02|Several starts|Each candidate flips from four starting conditions
+39-turn|spin01|Turn units|Opening out by how far the trunk has turned
+40-catch|catch01|Catching the landing|Balance after touchdown, practised on harder starts

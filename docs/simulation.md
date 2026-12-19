@@ -241,6 +241,49 @@ unset FL_LAND
 
 Development trials use the default seed 3861 with `--n 12` or `--n 24` and other folder names. `src/halt.py`, `src/hardstop.py` and `src/steep.py` are the trainers of runs 28–32, which lost sprint speed. They take the same arguments as `brake`, with `FL_STOP` setting the reference ceiling of `hardstop`. The last command writes `evaluation/stop-48.html`, with the speed trace and a playable side view of the first trial with and without the braking network.
 
+## Landing the backflip
+
+Runs 35 to 40 teach the run 19 flip to land. They train on the landing build at the test's solver settings. `cushion` and `stick` are reward modules for `src/aerial.py`. `--land`, `--spin` and `--catch` add landing units, turn units and catch gains to the checkpoint named by `--init`. `--repeat 8` judges each candidate on one unvaried and seven varied starts, and `--stress 1.25` draws those starts a quarter wider than the tested spread. Every command except the last three writes a new directory.
+
+```bash
+export FL_LAND=1 FL_PACK=1
+flip=(--task flip --h 91 --threads 6 --iterations 224 --corrections 22)
+python3 -B src/record.py cushion cushion01 "${flip[@]}" --seed 40127 --n 96 --updates 400 --sigma .12 \
+  --init runs/flip03/best.npz --level .3
+python3 -B src/record.py cushion cushion02 "${flip[@]}" --seed 40129 --n 96 --updates 500 --sigma .16 \
+  --init runs/flip03/best.npz --level .3 --land 5 --hold .6
+python3 -B src/record.py stick stick01 "${flip[@]}" --seed 40131 --n 96 --updates 600 --sigma .14 \
+  --init runs/cushion01/best.npz --level .3 --land 5 --hold .6
+python3 -B src/record.py stick stick02 "${flip[@]}" --seed 40133 --n 192 --updates 400 --sigma .07 \
+  --init runs/stick01/0240.npz --level .8 --repeat 4
+python3 -B src/record.py stick spin01 "${flip[@]}" --seed 40137 --n 192 --updates 400 --sigma .09 \
+  --init runs/stick01/0240.npz --level .8 --repeat 4 --spin 8
+python3 -B src/record.py stick catch01 "${flip[@]}" --threads 8 --seed 40139 --n 384 --updates 300 --sigma .08 \
+  --init runs/spin01/0240.npz --level 1.0 --repeat 8 --catch 1 --stress 1.25
+unset FL_PACK
+final=(--n 49 --seed 583417 --iterations 224 --corrections 22 --threads 4)
+while read -r group net
+do
+  python3 -B tests/gym.py "$net" "flip-48-$group" "${final[@]}"
+  python3 -B tests/air_review.py "evaluation/flip-48-$group"
+done <<LIST
+base runs/flip03/best.npz
+reward runs/cushion01/best.npz
+units runs/cushion02/best.npz
+hold runs/stick01/0240.npz
+robust runs/stick02/0200.npz
+turn runs/spin01/0240.npz
+catch runs/catch01/0180.npz
+LIST
+python3 -B tools/scorebook.py backflip
+python3 -B tools/flip_chart.py frames
+python3 -B tools/flip_chart.py page
+PYTHONPATH=tools python3 -B tools/flip_video.py media/bel-backflip.mp4
+unset FL_LAND
+```
+
+`--n 49` is the 48 varied starts and the unvaried one. Development trials use `--seed 6211 --n 33`, `--seed 6212 --n 97` or `--seed 6213 --n 193` and other folder names. `tests/air_review.py` recomputes every decision from the frozen weights, replays every motor request in a fresh world and fails unless both match the saved trial exactly. `tools/flip_chart.py` writes `evaluation/backflip.html`. `tools/flip_video.py` draws the same side view into a short silent film and needs Pillow and ffmpeg.
+
 ## Data and assets
 
 - [Jolt Physics](https://github.com/jrouwe/JoltPhysics) is a separate dependency. [JOLT-LICENSE.txt](../JOLT-LICENSE.txt) applies to Jolt.

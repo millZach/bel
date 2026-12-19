@@ -226,8 +226,61 @@ def stopping():
     (ROOT/'results/stopping.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
 
 
+# Group, frozen network and the run that produced it. The last group was chosen on development starts before this test.
+FLIPS = (('base', 'runs/flip03/best.npz', 19), ('reward', 'runs/cushion01/best.npz', 35), ('units', 'runs/cushion02/best.npz', 36),
+         ('hold', 'runs/stick01/0240.npz', 37), ('robust', 'runs/stick02/0200.npz', 38), ('turn', 'runs/spin01/0240.npz', 39),
+         ('catch', 'runs/catch01/0180.npz', 40))
+
+def backflip():
+    """Export the paired standing-backflip landings. Row 0 of each group is the unvaried start and isn't counted."""
+    import hashlib
+    import numpy as np
+    sha = lambda path: hashlib.sha256((ROOT/path).read_bytes()).hexdigest()
+    keep = ('flight_seconds takeoff_s landing_s com_gain_m rotation_air_deg whole_body_turn_deg landing_angle final_rotation_deg '
+            'min_chest_up settled_seconds contact_elsewhere both_feet_within_75ms other_air_seconds_before first_support_s '
+            'longest_second_flight_s max_height_before_m peak_landing_bw landing_flex_m landing_velocity_mps peak_gap_mm '
+            'peak_motor_fraction worst_excess_Nm forward_m lateral_m')
+    rows, manifests = [], []
+    for group, net, run in FLIPS:
+        d = ROOT/'evaluation'/('flip-48-'+group)
+        meta = json.loads((d/'report.json').read_text())
+        proof = json.loads((d/'reproduction.json').read_text())
+        assert (meta['network'], meta['task'], meta['count'], meta['seed'], meta['geometry']) == (net, 'flip', 48, 583417, 'landing')
+        assert (meta['iterations'], meta['corrections'], meta['steps'], meta['variation']) == (224, 22, 121, 1.)
+        assert proof['solver'] == [30, 120, 224, 22] and proof['all_targets_equal'] and proof['all_states_equal']
+        assert (proof['network'], proof['network_sha256'], proof['base_policy'], proof['base_sha256']) == (
+            net, sha(net), 'runs/walk01/best.npz', sha('runs/walk01/best.npz'))
+        assert (proof['trial_count'], proof['policy_batch'], proof['motion_steps']) == (48, 49, 49*4*meta['steps'])
+        with np.load(ROOT/net) as q:
+            land, turn, catch = (int(q[k]) if k in q else 0 for k in ('land', 'spin', 'catch'))
+        assert proof['weights'] == 7*(12+land+turn+8+8*catch)
+        trials, soles = read(d/'substeps.csv'), read(d/'landings.csv')
+        assert [int(r['id']) for r in trials] == [int(r['id']) for r in soles] == list(range(49))
+        flag = lambda v: int({'True': 1, 'False': 0}[v])
+        count = dict.fromkeys(('certified', 'clean_bilateral', 'one_flight', 'planted_landing', 'body_hits'), 0)
+        for r, s in zip(trials, soles):
+            assert r['certified'] == s['certified'] and r['identical'] == 'True'
+            row = dict(group=group, id=r['id'], **{k: flag(s[k]) for k in 'certified clean_bilateral one_flight planted_landing soles_ok'.split()},
+                       **select(s, 'boot_tilt_deg planted_share loss_of_support_s'), **select(r, keep))
+            for k in ('both_feet_within_75ms',):
+                row[k] = flag(row[k])
+            rows.append(row)
+            if int(r['id']):
+                for k in count:
+                    count[k] += row[k] if k != 'body_hits' else int(r['contact_elsewhere']) > 0
+        assert (count['certified'], count['clean_bilateral'], count['one_flight'], count['planted_landing']) == (
+            proof['strict'], proof['bilateral'], proof['one_flight'], proof['planted_landing']) and count['certified'] == meta['certified']
+        manifests.append(dict(group=group, run=run, network=net, network_sha256=proof['network_sha256'], base_policy=proof['base_policy'],
+            base_sha256=proof['base_sha256'], weights=proof['weights'], landing_units=land, turn_units=turn, catch_gains=8*catch, seed=meta['seed'],
+            starts=meta['count'], variation=meta['variation'], geometry=meta['geometry'], decision_hz=proof['solver'][0], physics_hz=proof['solver'][1],
+            iterations=meta['iterations'], corrections=meta['corrections'], decisions=meta['steps'], solver_steps_verified=proof['motion_steps'],
+            **count))
+    save('backflip', rows)
+    (ROOT/'results/backflip.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
 if __name__=='__main__':
-    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping}
+    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping, 'backflip': backflip}
     p = argparse.ArgumentParser()
     p.add_argument('group', choices=groups)
     groups[p.parse_args().group]()

@@ -285,6 +285,49 @@ The one miss stayed on its feet and drifted 28.7 cm during the stop, past the 15
 
 The request falls at 6 m/s² and the body slows at about 2.5. The stop is quicker because the walking network waits for the body, and because the braking network holds the body up while it slows. The hand-off reads the forward speed of the centre of mass from the simulator. A real machine would have to estimate it. Gentle requests are better left to run 27 alone. Requests above about 8 m/s² fail on the route. The request starts toward zero 1.3 seconds after it reaches walking pace, before the body has slowed. The sprint is still run 27's 4.41 m/s, and the faster runners from runs 20 and 25 have not been paired with a braking network. Each run has one training seed, apart from the pair 31 and 32.
 
+### 35–40 · Landing the standing backflip
+
+Run 19 turned over and came down on its toes. On the landing build at the test's 224/22 solver settings it landed none of 32 development starts. A frame trace showed two faults. Bel arrived with his soles near vertical and folded into a squat. The launch clock was still running, and at 1.33 s it fired a second backward jump that put him on his chest.
+
+Six runs worked on the landing. All keep the walking actor underneath and the seven channels of run 19. All train on the landing build at 224/22, so practice and test use the same contact solver, with 91 decisions per attempt. Three [optional parts of the skill](EVALUATION.md#landing-the-backflip) were added along the way. Each starts with zero weights, so the grown network first repeats its parent.
+
+| Run | Starts from | Change | Seed | Attempts | Weights |
+| --- | --- | --- | ---: | ---: | ---: |
+| 35 | Run 19 | Reward for level soles and a soft touchdown | 40127 | 38,400 | 140 |
+| 36 | Run 19 | Five landing units whose clock starts at touchdown | 40129 | 48,000 | 175 |
+| 37 | Run 35 | Landing units and a reward for staying on the boots | 40131 | 57,600 | 175 |
+| 38 | Run 37 | Each candidate judged on one unvaried and three varied starts | 40133 | 76,800 | 175 |
+| 39 | Run 37 | Eight turn units that respond to how far the trunk has turned in the air | 40137 | 76,800 | 231 |
+| 40 | Run 39 | Catch gains, and seven varied starts per candidate drawn 25% wider than the test | 40139 | 115,200 | 287 |
+
+Together the six runs made 412,800 attempts and 37,564,800 decisions.
+
+The reward of run 35 was not enough. The soles arrived level, at a median of 5° on development starts, but the launch kept playing through the landing. Bel came down still turning at about 11 rad/s and went over backwards. Run 36 let the touchdown end the launch. The launch units stop at the first floor contact after the flight and five landing units begin. That gave the first planted landings, 12 of 32 development starts.
+
+Run 37 added three measures to the reward: the share of the remaining time spent on the boots alone with the chest up, the trunk's turning rate just before touchdown, and whether the weight is heading over the boots just after it. At update 240 it had 29 certified and 22 planted landings of 32. More training made it worse, 15 certified at update 600.
+
+On 96 development starts run 37 fell nine times, and the falls split by power to weight. Strong or light bodies turned 331–339° in the air and went over backwards. Weak or heavy ones turned 303–316° and fell forwards. The flip was timed by the clock alone. Run 38 scored every candidate on several starts and removed most rebounds, but kept those falls. Run 39 added units that respond to the measured turn, so the body can open earlier or later, and reached 89 certified of 96. The falls left at an earlier checkpoint, update 140, were weak and heavy starts. They came down at 2.95 m/s against 2.52, with the hips 25 cm ahead of the ankles against 13 cm. Run 40 gave the landing its own feedback weights and practised on starts drawn wider than the test.
+
+Checkpoints were chosen on development starts. The 17 validation starts inside a run use three quarters of the tested spread and miss the falls at its edges. The update that validation picked in run 39 landed 73 of 96 development starts, while update 240 landed 89. In run 40 neighbouring checkpoints differed by up to 14 of 96. Its four best went to 192 more starts. Update 180 had the most planted landings, 284 of 288, with the other three at 280 to 283. We froze it before the final test.
+
+The [final test](EVALUATION.md#landing-the-backflip) uses 48 varied starts that no development run had seen. Every stage flips from the same 48.
+
+| Standing backflip, 48 starts | Certified | Single flight | Planted landing | Another body part on the floor |
+| --- | ---: | ---: | ---: | ---: |
+| Run 19, before | 1 | 0 | 0 | 47 |
+| Run 35, landing reward | 0 | 0 | 0 | 48 |
+| Run 36, landing units | 25 | 20 | 19 | 23 |
+| Run 37, reward for staying on the boots | 43 | 38 | 38 | 5 |
+| Run 38, several starts per candidate | 45 | 43 | 42 | 3 |
+| Run 39, turn units | 44 | 44 | 44 | 4 |
+| Run 40, catch gains and wider practice | **48** | **48** | **48** | **0** |
+
+Run 40 also planted the unvaried start. Across the 48 Bel left the floor at 0.30 s and landed at 0.76 s. He was in the air for 0.47 s, between 0.45 and 0.49. His centre of mass rose 0.29 m. He turned 329° in the air, between 319° and 338°, and finished at 351°, between 348° and 354°. The soles met the floor 4° from level on average and 14° at most. He sank 0.16 m, came down 0.31 m ahead of where he started and stood quietly for the last 2.5 s of the 4 s trial.
+
+For each of the 343 trials we recomputed every decision from the frozen weights and replayed the motor requests in a fresh world. That covers 41,503 decisions and 166,012 solver steps, and every pose matched bit for bit. The [343 trial records](results/backflip.csv) keep every fall. The [seven configuration records](results/backflip.json) identify the weights. The six recorded worlds of the six runs hold 15,600 training attempts. A 30 Hz screen for an inverted chest, no other body part on the floor and an upright finish passes 24, 593, 1,932, 2,164, 2,076 and 1,604 of them, run by run. The last recorded attempt of each run was replayed from its archived commands, and all six matched.
+
+The landing is hard. The peak contact force averaged 16.0 body weights and reached 22.9 in one trial. Run 35 landed at about 11 and fell. The reward for a soft touchdown lost to the reward for staying up, and softer landings are still open. Forty-eight of 48 does not mean he never falls. The frozen network fell four times in 288 development starts. Run 40 changed three things at once, so the table cannot say how much the catch gains, the wider practice or the larger number of starts each contributed. Each run has one training seed, and later checkpoints of the same run can be much worse. Touchdown is read from the simulator's contact flags and the turn from its trunk orientation. A real machine would have to estimate both. The test covers a standing start on a flat floor within the stated spread of friction, weight, strength and starting pose. It does not cover pushes, slopes or walking away afterwards. The flip is low, a 0.29 m rise with a tight tuck. The film's hand-authored flip remains separate, and none of these trials has been rendered on the fitted body.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

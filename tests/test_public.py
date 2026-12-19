@@ -313,6 +313,54 @@ class PublicChecks(unittest.TestCase):
         self.assertLess(slow("braker", "slow_s"), .3*slow("gentle", "slow_s"))
         self.assertLess(slow("braker", "slow_m"), .3*slow("gentle", "slow_m"))
 
+    def test_backflip(self):
+        import json
+        reports = json.loads((ROOT/"results/backflip.json").read_text(encoding="utf8"))
+        data = rows("backflip")
+        self.assertEqual(["base", "reward", "units", "hold", "robust", "turn", "catch"], [r["group"] for r in reports])
+        self.assertEqual([19, 35, 36, 37, 38, 39, 40], [r["run"] for r in reports])
+        self.assertEqual(49*len(reports), len(data))
+        landed = {}
+        for report in reports:
+            # Every network flips from the same 48 varied starts and one unvaried start, on the same body and solver.
+            self.assertEqual([583417, 48, 1., "landing", 30, 120, 224, 22, 121], [report[k] for k in
+                "seed starts variation geometry decision_hz physics_hz iterations corrections decisions".split()])
+            self.assertEqual((reports[0]["base_policy"], reports[0]["base_sha256"]), (report["base_policy"], report["base_sha256"]))
+            self.assertEqual(report["weights"], 7*(12+report["landing_units"]+report["turn_units"]+8+report["catch_gains"]))
+            self.assertEqual(report["solver_steps_verified"], 49*4*report["decisions"])
+            trials = [r for r in data if r["group"] == report["group"]]
+            self.assertEqual(list(range(49)), [int(r["id"]) for r in trials])
+            tally = dict.fromkeys(("certified", "clean_bilateral", "one_flight", "planted_landing", "body_hits"), 0)
+            for r in trials:
+                f = lambda key: float(r[key])
+                self.assertLess(f("worst_excess_Nm"), .02)
+                certified = r["certified"] == "1"
+                if certified:
+                    # The baseline: 0.3 s or more in the air, the turn, a quiet upright finish and nothing but boots on the floor.
+                    self.assertEqual("0", r["contact_elsewhere"])
+                    self.assertGreaterEqual(round(120*f("flight_seconds")), 36)
+                    self.assertTrue(f("rotation_air_deg") > 267. and f("landing_angle") > 312. and 341. < f("final_rotation_deg") < 379.)
+                    self.assertTrue(f("min_chest_up") < -.85 and f("settled_seconds") >= .5 and f("peak_gap_mm") < 21.)
+                # The stricter rules, recomputed from the exported measurements.
+                bilateral = (certified and r["both_feet_within_75ms"] == "1" and f("other_air_seconds_before") < .05
+                             and f("whole_body_turn_deg") > 255.)
+                single = (bilateral and f("longest_second_flight_s") < .05 and f("max_height_before_m") < .025
+                          and r["first_support_s"] != "" and f("first_support_s") < .05)
+                planted = single and r["soles_ok"] == "1"
+                self.assertEqual([int(bilateral), int(single), int(planted)], [int(r[k]) for k in ("clean_bilateral", "one_flight", "planted_landing")])
+                if int(r["id"]):
+                    for key in tally:
+                        tally[key] += int(r[key]) if key != "body_hits" else int(r["contact_elsewhere"]) > 0
+            self.assertEqual(tally, {key: report[key] for key in tally})
+            landed[report["group"]] = (tally["certified"], tally["planted_landing"], tally["body_hits"])
+        # Certified, planted and trials with another body part on the floor, of 48.
+        self.assertEqual({"base": (1, 0, 47), "reward": (0, 0, 48), "units": (25, 19, 23), "hold": (43, 38, 5),
+                          "robust": (45, 42, 3), "turn": (44, 44, 4), "catch": (48, 48, 0)}, landed)
+        final = [r for r in data if r["group"] == "catch"]
+        # The chosen network also lands the unvaried start, and every landing is held to the end of the trial.
+        self.assertEqual(49, sum(int(r["planted_landing"]) for r in final))
+        self.assertGreater(min(float(r["settled_seconds"]) for r in final), 2.4)
+
     def test_highlight_index(self):
         def read_plan(name):
             path = ROOT/"plans"/(name+".txt")

@@ -15,3 +15,9 @@ steep01|5|174|105|128|Rising ceiling|Harder requests while the body keeps up|72
 steep02|2|116|195|128|Second seed|The sprint fades as the requests harden|72
 braker01|4|96|120|128|Braking network|A second network takes the stop|72
 braker02|3|91|125|128|Hard stop|From a sprint to walking pace in 1.6 seconds|72
+cushion01|5|400|0|91|A softer landing|Level soles, then over backwards|78
+cushion02|5|499|0|91|Landing units|A response that starts at touchdown|78
+stick01|5|598|0|91|Holding the landing|Rewarded for staying on the boots|78
+stick02|5|400|0|91|Several starts|Judged on four starting conditions|78
+spin01|5|400|0|91|Turn units|Opening out by how far he has turned|78
+catch01|5|300|0|91|Catching the landing|Balance after touchdown|78

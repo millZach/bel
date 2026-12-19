@@ -14,6 +14,8 @@ def args():
  p.add_argument('--units',type=int,default=12);p.add_argument('--width',type=float,default=.086);p.add_argument('--span',type=float,default=1.48)
  p.add_argument('--feedback',type=float,default=.23);p.add_argument('--blend',type=float,default=.61)
  p.add_argument('--validate',type=int,default=20);p.add_argument('--repeat',type=int,default=1)
+ p.add_argument('--land',type=int,default=0);p.add_argument('--hold',type=float,default=.6);p.add_argument('--spin',type=int,default=0)
+ p.add_argument('--catch',type=int,default=0);p.add_argument('--stress',type=float,default=1.)
  return p.parse_args()
 def summary(r,k):
  return {name:round(float(q[k]),6)for name,q in r.items()}
@@ -24,9 +26,12 @@ def main():
  d=ROOT/'runs'/a.run;d.mkdir(exist_ok=False)
  (d/'config.json').write_text(json.dumps(vars(a),indent=2)+'\n')
  rng=np.random.default_rng(a.seed);space=np.random.default_rng(a.seed+252)
- if a.init:net,center=Skill.read(a.init)
+ if a.init:
+  net,center=Skill.read(a.init)
+  more=dict(land=0 if net.land else a.land,hold=a.hold,spin=0 if net.spin else a.spin,catch=0 if net.catch else a.catch)
+  if more['land'] or more['spin'] or more['catch']:net,center=net.extend(center,**more)
  else:
-  net=Skill(a.base,a.units,a.span,a.width,a.feedback,a.blend);center=np.zeros(net.ndim)
+  net=Skill(a.base,a.units,a.span,a.width,a.feedback,a.blend,a.land,a.hold,a.spin,a.catch);center=np.zeros(net.ndim)
  es=Evolution(center.ravel(),n//a.repeat,rng,a.sigma)
  best=-1e6;champion=-1e6;candidate=es.m.copy()
  t0=time.time();history=[];episodes=0;checkpoint=d/'best.npz';columns=[]
@@ -37,7 +42,8 @@ def main():
   vr.writerow(['update','id','quality','mean_score','nominal_success','success','feet','stable','body','mean_turn','mean_height','mean_time','max_gap_mm'])
   for it in range(1,a.updates+1):
    at=it/a.updates;level=np.clip((at-.14)/.69,0.,1.)
-   u=np.clip(a.level+.016*level+.89*level**2.84,0.,1.)
+   # Stress widens the training starts past the tested spread, so the tested spread keeps a margin.
+   u=np.clip(a.level+.016*level+.89*level**2.84,0.,1.)*a.stress
    y=es.candidates()
    if a.repeat==1:
     c=setups(n,space,u);c[-3:]=setups(3,space,0.)

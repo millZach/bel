@@ -35,17 +35,68 @@ def sensors(o,z):
  return np.tanh(np.stack((3.5*(h-1.05),.52*o[:,14],1.4*lean,
     .70*o[:,18],.74*o[:,13],1.1*(uc-1.),.55*(o[:,34]+o[:,43]),.68*(2.-o[:,95]-o[:,113])),1))
 class Skill:
- def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61):
+ def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61,land=0,hold=.6,spin=0,catch=0):
   self.base=base;self.policy=load(base);self.dims=self.policy.dims
   self.units=units;self.span=span;self.width=width
   self.centers=np.linspace(.068,span,units,dtype='f');self.feedback=feedback;self.blend=blend
-  self.nc=units+8;self.ndim=7*self.nc
- def act(self,z,last,t,weights):
+  # Optional landing units. Their clock starts at the touchdown the contact sensors report,
+  # and the launch units stop there. With land=0 the skill is the original one.
+  self.land=land;self.hold=hold;self.after=np.linspace(.034,hold,land,dtype='f')
+  # Optional turn units. They respond to how far the trunk has turned since the boots left
+  # the floor, so a fast or slow rotation can change when the body opens.
+  assert land or not spin
+  self.spin=spin;self.arc=np.linspace(.8,5.8,spin,dtype='f');self.reach=.5
+  # Optional catch gains. The same eight sensors get a second set of weights that is only
+  # active while the landing units are, so balance after touchdown is tuned apart from the launch.
+  assert land or not catch
+  self.catch=8 if catch else 0
+  self.nc=units+land+spin+8+self.catch;self.ndim=7*self.nc
+ def start(self,n):
+  if not self.land:return None
+  return dict(stood=np.zeros(n,bool),air=np.zeros(n,'i'),flown=np.zeros(n,bool),down=np.full(n,-1.,'f'),
+    raw=None,turn=np.zeros((n,2),'f'))
+ def phase(self,z,t,f):
+  # A touchdown is any floor contact after four or more decisions in a row with nothing
+  # on the floor, once the boots have carried the body. It is detected once per attempt.
+  boot=z[:,[4,9],13].max(1)>.5;touch=boot|(z[:,[0,1,2,3,5,6,7,8,10,11],13].max(1)>.5)
+  f['stood']|=boot
+  f['air']=np.where(f['stood']&~touch,f['air']+1,0)
+  f['flown']|=f['air']>=4
+  f['down']=np.where(f['flown']&touch&(f['down']<0),np.float32(t),f['down'])
+  on=f['down']>=0
+  p=[clock(t,self.centers,self.width)[None,:]*(~on)[:,None],
+    clock((t-f['down'])[:,None],self.after[None,:],self.width)*on[:,None]]
+  if self.spin:
+   # Backward turn of pelvis and chest, added up between decisions while nothing is on the floor.
+   raw=np.stack([backward(z[:,0]),backward(z[:,1])],1)
+   flying=f['stood']&~touch&~on
+   if f['raw'] is not None:f['turn']+=np.where(flying[:,None],np.angle(np.exp(1j*(raw-f['raw']))),0.).astype('f')
+   f['raw']=raw
+   p.append(clock((.4*f['turn'][:,0]+.6*f['turn'][:,1])[:,None],self.arc[None,:],self.reach)*flying[:,None])
+  caught=np.clip(p[1].sum(1),0.,1.)
+  p=np.concatenate(p,1).astype('f')
+  return p,np.clip(p.sum(1),0.,1.),caught
+ def extend(self,weights,land=0,hold=.6,spin=0,catch=0):
+  # The same skill with new landing units, turn units or catch gains. Their weights start at zero.
+  assert (land or spin or catch) and not (land and self.land) and not (spin and self.spin) and not (catch and self.catch)
+  w=np.asarray(weights).reshape(self.nc,7);a=self.units;b=a+self.land;c=b+self.spin;e=c+8
+  grown=Skill(self.base,self.units,self.span,self.width,self.feedback,self.blend,self.land or land,
+    self.hold if self.land else hold,self.spin or spin,self.catch or catch)
+  rows=[w[:a],w[a:b] if self.land else np.zeros((land,7),w.dtype),w[b:c] if self.spin else np.zeros((spin,7),w.dtype),w[c:e],
+    w[e:] if self.catch else np.zeros((grown.catch,7),w.dtype)]
+  return grown,np.concatenate(rows).ravel()
+ def act(self,z,last,t,weights,flight=None):
   ob,_=sense(z,last,0.,0.);ob[:,1:3]=0.
   raw=self.policy.call(ob)
-  p=clock(t,self.centers,self.width)
-  n=len(z);signal=sensors(ob,z);mag=np.clip(p.sum(),0.,1.)
-  stim=np.concatenate([np.broadcast_to(p,(n,len(p))),signal*(self.feedback*mag)],1)
+  if self.land:
+   p,mag,caught=self.phase(z,t,flight);signal=sensors(ob,z)
+   stim=[p,signal*(self.feedback*mag)[:,None]]
+   if self.catch:stim.append(signal*(self.feedback*caught)[:,None])
+   stim=np.concatenate(stim,1)
+  else:
+   p=clock(t,self.centers,self.width)
+   n=len(z);signal=sensors(ob,z);mag=np.clip(p.sum(),0.,1.)
+   stim=np.concatenate([np.broadcast_to(p,(n,len(p))),signal*(self.feedback*mag)],1)
   y=np.einsum('bi,bij->bj',stim,weights)
   add=y@MIX
   # The unmodified original policy provides full stabilizing feedback in
@@ -58,6 +109,9 @@ class Skill:
   return cmd.astype('f'),y,ob
  def save(self,path,weights,**kw):
   import hashlib
+  if self.land:kw=dict(kw,land=self.land,hold=self.hold)
+  if self.spin:kw=dict(kw,spin=self.spin)
+  if self.catch:kw=dict(kw,catch=1)
   np.savez_compressed(path,model=self.base,hash=hashlib.sha256(Path(self.base).read_bytes()).hexdigest(),
      weights=weights,units=self.units,span=self.span,width=self.width,feedback=self.feedback,blend=self.blend,**kw)
  @classmethod
@@ -65,7 +119,8 @@ class Skill:
   import hashlib
   with np.load(path)as s:
    assert hashlib.sha256(Path(str(s['model'])).read_bytes()).hexdigest()==str(s['hash'])
-   a=cls(str(s['model']),int(s['units']),*[float(s[k])for k in ['span','width','feedback','blend']])
+   more=(int(s['land']),float(s['hold']),int(s['spin']) if 'spin' in s.files else 0,int(s['catch']) if 'catch' in s.files else 0) if 'land' in s.files else ()
+   a=cls(str(s['model']),int(s['units']),*[float(s[k])for k in ['span','width','feedback','blend']],*more)
    return a,s['weights'].copy()
 def setups(n,rng,u):
  def r(v):return rng.uniform(-v*u,v*u,n)
@@ -73,13 +128,13 @@ def setups(n,rng,u):
 def perform(b,policy,weights,c,h=90,detail=False):
  n=len(c);q=rest(n)
  wt=np.broadcast_to(np.asarray(weights,'f').reshape(-1,policy.nc,7),(n,policy.nc,7))
- z=b.reset(c,q)
+ z=b.reset(c,q);flight=policy.start(n)
  rec=np.empty((n,h+1,12,24),'f');rec[:,0]=z
  act=np.zeros((n,h+1,21),'f');act[:,0]=q
  if detail:
   drive=np.zeros((n,h+1,7),'f');obs=np.zeros((n,h+1,128),'f')
  for j in range(1,h+1):
-  q,y,o=policy.act(z,q,(j-1)/30.,wt)
+  q,y,o=policy.act(z,q,(j-1)/30.,wt,flight)
   z=b.advance(q);rec[:,j]=z;act[:,j]=q
   if detail:drive[:,j]=y;obs[:,j]=o
  if not detail:return rec,act
