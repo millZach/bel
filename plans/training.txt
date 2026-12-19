@@ -44,3 +44,13 @@
 44-harder2|blockstop04|Harder stops, earlier parent|The same lesson from an earlier checkpoint
 45-lane|blockstop05|Staying in the lane|A cost for drifting sideways while braking
 46-lane2|blockstop06|A stronger lane cost|Twice the cost, and a worse stop
+47-box|box01|Onto the box|A standing jump onto a 25 cm box, behind the walking network
+48-trench|trench02|Across the trench|A standing jump over a 45 cm gap that has to land in balance
+49-box2|box02|Onto the box, steadier|Harder starts from the best box checkpoint
+50-dismount|dismount06|A backflip off the box|The flip trained inside the course plan, landing with his weight further forward
+51-trench2|trench03|Across the trench, wider starts|The jump practised on the course's full range of floor grip, motor strength and body weight
+52-box3|box03|Onto the box, wider starts|The box jump practised on the same wider range
+53-box4|box04|Onto the box, once more|A second lesson on the wider range gets more bodies onto the box
+54-dismount2|dismount12|The flip behind the new jump|The flip practised on the wider range, with its readings in flight
+55-dismount3|dismount13|A landing aimed further forward|The same short lesson with the landing target moved 4 cm ahead
+56-dismount4|dismount14|The flip behind the last box jump|A short lesson behind the final box jump, the flip used in the course test

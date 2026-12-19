@@ -375,6 +375,73 @@ For every trial we rebuilt each request, each network output, the blend, the mot
 
 The stop is gentle. The request starts to fall 5 m before the box and Bel takes 8.2 m to stand still. He loses 2.14 m/s every second, against 2.52 in the hard-stop test from a slower sprint. The harder request stops 2.2 m sooner and leaves 36 of 48 runs clean. The settings were picked where the sideways drift is small, and a different brake point can put another foot down at the wrong moment. The 20 to 48 m stretch has no obstacle yet. The turn swings 2.3 m wide after the line, so the lane rule ends at the line. Trials run in batches of 12, and the same start in a different batch follows a slightly different path, so a count belongs to its batches. The plan reads distance and speed from the simulator. A real machine would have to estimate both. The lane is judged on the pelvis centre and the boots can be nearer the edge. Each run has one training seed. Run 43's chosen checkpoint is an early one, and later checkpoints of the same run were worse. The course film is a stick figure drawn from the recorded states. The run has not been rendered on the fitted body.
 
+### 47–56 · A trench, a box and a backflip off it
+
+Stage 3 of the [obstacle course](EVALUATION.md#obstacle-course-jump-and-backflip) puts two obstacles after the 48 m line of the flat run. A trench 45 cm long and 30 cm deep begins at 50 m, and a box 75 cm long and 25 cm high at 52 m. Bel no longer turns at the line. He walks on, stops in front of the trench, jumps it from a stand, walks to the box, jumps onto it, walks to its far end and backflips off. From the blocks to the still second after the flip it is one trial of about 50 seconds with no reset.
+
+The stage runs on a new build with the terrain tiles of the uneven-surface tests and the landing contact of the backflip tests together. Each of the three skills is the kind of skill run 40 is: a small set of weights that adds seven motor channels to the first walking network, found by search. The jumps have 231 weights and the flip 308.
+
+A skill has to start from the stand the walker leaves. The run 40 flip lands 24 of 24 from its own fresh pose and 16 to 22 of 24 from a stand the walking network has just made. So every lesson begins with the frozen walker. It walks to a mark and stops, and only then does the learner have the body. The walker stops its leading toes within −3.5 to +9.9 cm of a mark when its speed request shrinks with the distance left. The marks lie 13 cm short of the trench, 20 cm short of the box and 7 cm short of its far end. Bel stands 1.2 s at each before the skill begins.
+
+| Run | Skill | Starts from | Change | Seed | Attempts |
+| --- | --- | --- | --- | ---: | ---: |
+| 47 | Box | A blank skill | A jump onto a box that grows to 25 cm during the run | 52013 | 76,800 |
+| 48 | Trench | A blank skill | A jump over a trench that grows to 45 cm | 52017 | 76,800 |
+| 49 | Box | Run 47 update 380 | Full height, eight starts per candidate drawn 25% wider | 52027 | 38,400 |
+| 50 | Flip | Run 40, through four stopped lessons | Inside the course plan, with the landing aimed 17 cm ahead of the boots | 52041 | 57,600 |
+| 51 | Trench | Run 48 update 280 | Practice on the course's range of grip, strength and weight | 52063 | 57,600 |
+| 52 | Box | Run 49 update 80 | The same | 52065 | 57,600 |
+| 53 | Box | Run 52 update 130 | The same again with smaller steps | 52069 | 43,200 |
+| 54 | Flip | Run 50 update 120, through two stopped lessons | The course range, behind the run 52 jump | 52067 | 33,600 |
+| 55 | Flip | Run 54 update 60 | Behind the run 53 jump, the landing aimed 21 cm ahead | 52071 | 14,400 |
+| 56 | Flip | Run 54 update 60 | Behind the run 53 jump, the landing aimed 17 cm ahead | 52073 | 14,400 |
+
+Together the ten runs made 470,400 attempts and 111,364,800 decisions. Eleven more lessons were stopped by hand once a screen showed what they would give. They have no run number and no chapter in the recording catalog. Six of them are ancestors of the final flip, and each checkpoint that was carried on had been saved before its lesson stopped. The line runs from run 40 through four stopped lessons to run 50, through two more to run 54, and on to run 56. The [simulation guide](docs/simulation.md#obstacle-course-jump-and-backflip) has every command.
+
+**The first trench score threw the boots ahead.** It paid for where the rear heel came down. The search kicked the legs forward and sat down: after 80 updates the centre of mass was 0.76 m behind the heels at touchdown and all 16 screened jumps fell. That lesson was stopped. The score now counts distance only as far as the point over which the body could still come to rest, from where the weight is and how fast it travels at touchdown. Run 48 jumped the full trench after 60 updates.
+
+**The box needs a walk along the top.** The first box jumps landed their heels anywhere from 0 to 46 cm past the near edge, so a flip from where they landed would need a different distance every time. The walker takes the body to the far end and stops with its toes about 5 cm from the edge. On the box it measures the ground from the surface under its boots.
+
+**Where the flip has to land.** The first flips from the box went over backwards. Across 180 screened flips, those that stood were the ones whose weight was heading 9 to 24 cm ahead of the boots just after touchdown. The landing reward of the flat-floor flip is best at 4 cm, which is the tipping point after a 25 cm drop. Run 50 aims at 17 cm.
+
+**One count of 48 cannot rank two flips.** The same flip stood on 23, 34 and 35 of the same 48 starts when the stand before it differed by a few decisions of timing. The 17 validation starts inside a lesson cannot rank checkpoints either. Checkpoints were picked on screens of 184 to 384 starts and the leader was screened again on starts it had not been picked on.
+
+**The flip was launched blind.** On 225 flips a straight-line fit on the start values explained 55% of where the weight ended up heading. A stronger, lighter body turned further and landed on its heels. In flight the same thing can be read much earlier: the trunk's spin, the time left until the ground and the turn the body will have made by then explain 81% of it 0.2 s before touchdown. The flip now has those three [flight readings](EVALUATION.md#obstacle-course-jump-and-backflip) as inputs, live only while both boots are off the ground. A search over the reading weights alone gave no gain in 80 updates. A search over all weights with the readings in place stood 325 of 369 screened flips (88%), against 308 of 370 for its parent without them. With its reading weights set to zero that same flip stood 277.
+
+**Practice was narrower than the course.** The lessons took their varied starts from the flip tests. The course's own starts vary about 1.4 times as widely in floor grip, motor strength and body weight. A whole run from the blocks on 48 development starts was clean in 34, with 5 falls at the trench and 5 at the box. The jumps failed at the edges of the range, by motor strength over body weight.
+
+| Jumps that pass of 192 course starts | Below 0.93 | 0.93 to 1.08 | Above 1.08 | All |
+| --- | ---: | ---: | ---: | ---: |
+| Trench, run 48 update 280 | 7 of 15 | 163 of 167 | 2 of 10 | 172 |
+| Trench, run 51 update 150 | 10 of 15 | 163 of 167 | 10 of 10 | 183 |
+| Box, run 49 update 80 | 3 of 15 | 157 of 167 | 9 of 10 | 169 |
+| Box, run 53 update 140 | 15 of 15 | 161 of 167 | 10 of 10 | 186 |
+
+A launch that is the same for every body throws a strong light one too far and a weak heavy one short. Runs 51 to 53 practise on the course's range. On 384 starts the trench jump went from 352 to 368 and the box jump from 340 to 376. With the new jumps the whole course ran clean in 39 and 35 of 48 on two development seeds, and the flip was the weak station at 75 of 88.
+
+**A flip belongs to the jump in front of it.** Each new box jump leaves a slightly different stand. The flip that stood 153 of 180 behind the run 49 jump stood 138 of 184 behind the run 52 jump. Run 54 practised behind that jump and reached 160 to 163. Behind the run 53 jump seven more bodies got onto the box and no more flips stood, 158 of 191 against 160 of 184. Runs 55 and 56 practised behind it. Run 56 update 15 stood 183 of 191 on the starts it was picked on and 171 of 192 on fresh ones (89%). After the wider practice where the weight heads at the landing barely follows power to weight any more (correlation −0.14 and −0.28 on two screens). Run 55, with the target at 21 cm, peaked at 173 of 191. With run 56 the whole course ran clean in 45 and 39 of 48 development starts. We froze runs 51, 53 and 56 before the final test.
+
+The final test is 48 fresh starts at seed 815263 with three controls on the same starts.
+
+| Whole course, 48 starts | Stop box | Line | In lane | Gap | Box | Flip | Fell | Clean |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Runs 51, 53 and 56 | 47 | 47 | 46 | 43 | 43 | 42 | 6 | **41** |
+| The jumps and flip from the narrower practice | 47 | 47 | 44 | 41 | 40 | 35 | 13 | 34 |
+| Run 56 with its flight readings off | 47 | 47 | 46 | 43 | 43 | 15 | 33 | 14 |
+| The run 40 flip in its place | 47 | 47 | 45 | 43 | 43 | 0 | 46 | 0 |
+
+All 48 passed the start and the sprint in every row. Forty-one of 48 is short of the 46 we call repeatable.
+
+In the clean runs Bel crossed the 48 m line at 28.8 s. He left the ground for the trench with his toes 17 cm short of it, between 11 and 22, was in the air for 0.35 s and landed his heels 25 cm past the far edge, between 14 and 30. He jumped onto the box in 0.27 s and landed his heels 23 cm past its near edge. He began the flip with his toes 5 cm from the far end, between 1 and 12. He was in the air for 0.50 s, turned 305° before touchdown, between 289° and 318°, and finished at 351°. His centre of mass travelled 0.67 m forward, so this backflip moves the way he faces, and his heels came down 27 cm past the box, between 18 and 35. The still second after the flip began 48.2 s after the release, between 47.5 and 49.6. The largest joint gap was 10.2 mm and no motor request passed its torque limit.
+
+Seven runs were not clean. Four landed 25 to 30 cm past the trench and went down backwards into it 1.2 to 2.0 s later. One fell at the first stop, 4.1 s in. One flip landed and went over backwards a second later. One run passed every station with its pelvis 0.70 m from the lane centre on the flat stretch, 9 cm over the edge. Of the 43 that reached the far end of the box, 42 landed the flip.
+
+The controls say what each change bought. The networks from the narrower practice lost 6 at the trench, one at the box, one on the walk along its top and 4 of 39 flips. With the readings off the same flip turned 298° instead of 305°, 17 of 43 came down short of the end of the box, and 26 fell forwards. The run 40 flip has no reason to travel. It came down on the box or against its end 41 times of 43 and landed none.
+
+For every trial we rebuilt each request, each network output, each flight reading, the motor commands and the clock from the recorded states with a fresh plan, then replayed the commands in a fresh world. That covers 291,000 decisions, 6,111,000 motor commands and 1,180,128 solver steps, and every one matched. The [192 trial records](results/vault.csv) keep every fall and miss. The [four configuration records](results/vault.json) identify the weights, the plan and the starts. The six recorded worlds of the ten runs hold 11,280 training attempts. A late complete attempt from each run was replayed from its archived commands, and all ten matched.
+
+The count is 41, not 46, and it is one draw. Four of 47 fell at the trench here, against 2 of 92 in the development runs with the same jump. The flip landed 42 of 43 here and 85 of 90 there, and 89% on its fresh screen. Its checkpoint was the best of thirteen screened, and an early one: update 15 of 30. Two earlier flip lessons peaked early and then drifted down. Each run has one training seed. The jumps are standing jumps. Bel stops in front of each obstacle and waits 1.2 s, and the plan gives each skill four seconds. The skills had to practise on the spread of bodies they would meet. Trained on a narrower one they failed outside it, and nothing here says how they do beyond the course's range. A flip trained behind one box jump lost a tenth of its landings behind another. The plan reads distance, toe position and the ground under the boots from the simulator, and the flight readings come from its trunk rates and centre of mass. A real machine would have to estimate all of them. The stretch from 20 to 48 m still has no obstacle. The tiles have limits of their own: with 8 m/s of forward speed 3 of 264 dropped bodies passed through a tile, and a fallen body sinks into one. The test fails any trial with a joint 21 mm apart, and none came near it. Trials run in batches of 12, and a count belongs to its batches. The course film is a stick figure drawn from the recorded states. The run has not been rendered on the fitted body.
+
 ### Ideas for later
 
 A climbing experiment would need a wall with measurable holds, actual grip and release controls, load limits, reach sensing and a test for controlled weight transfer. Start with hanging and moving one hand. Test a small traverse before asking for a full route. Bel's current hand meshes have no learned grasp dynamics. A propulsion suit is also on the idea list. Neither project is underway.

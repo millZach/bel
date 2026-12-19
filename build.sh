@@ -19,14 +19,20 @@ if [[ ${FL_TRACK:-0} == 1 ]]; then
   test -s src/track.hpp
 fi
 if [[ ${FL_LAND:-0} == 1 || ${FL_CAST:-0} == 1 ]]; then
-  test "$target" != course
-  opts+=(-DFL_ARMOR)
-  if [[ ${FL_CAST:-0} == 1 ]]; then
-    target=cast
-    opts+=(-DFL_CAST)
-  else
-    target=landing
+  if [[ $target == course ]]; then
+    # Terrain tiles with the landing contact, for jumps and landings on a course.
+    test "${FL_CAST:-0}" != 1
+    target=arena
     opts+=(-DFL_LAND)
+  else
+    opts+=(-DFL_ARMOR)
+    if [[ ${FL_CAST:-0} == 1 ]]; then
+      target=cast
+      opts+=(-DFL_CAST)
+    else
+      target=landing
+      opts+=(-DFL_LAND)
+    fi
   fi
 fi
 if [[ ${FL_GRIP:-0} == 1 ]]; then

@@ -327,8 +327,69 @@ def course():
     (ROOT/'results/course.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
 
 
+# Stage 3 of the obstacle course. Each control swaps frozen networks and nothing else.
+VAULT_SEED = 815263
+VAULT_NETS = dict(start='runs/start01/0760.npz', walk='runs/nav01/best.npz', run='runs/brake01/best.npz', stop='runs/blockstop03/0560.npz',
+                  ease='runs/braker02/best.npz', trench='runs/trench03/0150.npz', mount='runs/box04/0140.npz', flip='runs/dismount14/0015.npz')
+VAULT = (('new', 'vault-48', {}),
+         ('narrow', 'vault-48-narrow', dict(trench='runs/trench02/0280.npz', mount='runs/box02/0080.npz', flip='runs/dismount11/0020.npz')),
+         ('blind', 'vault-48-blind', dict(flip='checks/flip-blind.npz')),
+         ('before', 'vault-48-before', dict(flip='runs/catch01/0180.npz')))
+
+
+def vault():
+    """Export stage 3 of the obstacle course and its three controls. Every group runs the same 48 starts."""
+    import hashlib
+    import numpy as np
+    sha = lambda path: hashlib.sha256((ROOT/path).read_bytes()).hexdigest()
+    stations = 'clean start sprint box line lane gap mount flip fell'.split()
+    # The blind control is the chosen flip with its 21 flight-reading weights at zero and every other weight kept.
+    seen, blind = (np.load(ROOT/path)['weights'].reshape(-1, 7) for path in (VAULT_NETS['flip'], VAULT[2][2]['flip']))
+    assert seen.shape == blind.shape and not blind[-3:].any() and seen[-3:].any() and (blind[:-3] == seen[:-3]).all()
+    rows, manifests = [], []
+    for group, folder, swap in VAULT:
+        meta = json.loads((ROOT/'evaluation'/folder/'report.json').read_text())
+        assert (meta['name'], meta['n'], meta['seed'], meta['start'], meta['geometry'], meta['settings']) == (folder, 48, VAULT_SEED, 'blocks', 'arena', [30, 120, 224, 22])
+        assert (meta['hold'], meta['origin'], meta['spread']) == (21, 5.95, .34)
+        assert meta['nets'] == dict(VAULT_NETS, **swap)
+        plan = meta['plan']
+        assert tuple(plan[k] for k in 'drop box ease soft line trench block wait leap mount flip'.split()) == (3., 10., 36., 2., 47., 50., 52., 1.2, 4., 4., 4.)
+        assert (meta['stop_box_m'], meta['line_m'], meta['lane_half_m'], meta['sprint_mps']) == ([15., 20.], 48., .61, 4.4)
+        assert (meta['trench_m'], meta['box_m']) == ([.45, .30], [.75, .25])
+        for key, path in meta['nets'].items():
+            assert meta['sha256'][key] == sha(path)
+        decisions = meta['decisions_checked']
+        # The motors are held for 21 decisions before the start network takes the body. Those steps are replayed as well.
+        assert meta['commands_checked'] == 21*decisions and meta['solver_steps_checked'] == 4*(decisions+48*meta['hold'])
+        trials = read('evaluation/'+folder+'/trials.csv')
+        assert [int(r['index']) for r in trials] == list(range(48))
+        counts = {k: sum(int(r[k]) for r in trials) for k in stations}
+        assert counts == meta['counts']
+        falls = {}
+        for r in trials:
+            if int(r['fell']):
+                falls[r['fall_stage']] = falls.get(r['fall_stage'], 0)+1
+            rows.append(dict(group=group, id=r['index'], **select(r,
+                'side clean start sprint box line lane gap mount flip fell fall_s fall_m fall_stage last_stage '
+                'peak_mps brake_at_m entry_mps stop_at_m stop_s brake_m line_s release_ms first_second_m '
+                'gap_toe_m gap_clear_m gap_air_s gap_still_s gap_land_s gap_rest_s '
+                'mount_heel_m mount_toe_m mount_air_s mount_still_s mount_land_s mount_rest_s '
+                'flip_toe_m flip_air_s flip_turn_deg flip_landing_deg flip_final_deg flip_chest_up flip_clear_m flip_travel_m flip_settled_s '
+                'flip_still_s flip_gap_mm flip_land_s flip_rest_s end_m side_m side_at_m seconds joint_mm peak_motor_fraction worst_excess_Nm')))
+        assert falls == meta['falls_by_stage']
+        manifests.append(dict(group=group, seed=meta['seed'], starts=meta['n'], batch=12, geometry=meta['geometry'],
+            decision_hz=meta['settings'][0], physics_hz=meta['settings'][1], iterations=meta['settings'][2], corrections=meta['settings'][3],
+            hold_decisions=meta['hold'], networks=meta['nets'], sha256=meta['sha256'], starts_sha256=meta['starts_sha256'], plan=plan,
+            stop_box_m=meta['stop_box_m'], line_m=meta['line_m'], lane_half_m=meta['lane_half_m'], sprint_mps=meta['sprint_mps'],
+            trench_m=meta['trench_m'], box_m=meta['box_m'], **counts, falls_by_stage=meta['falls_by_stage'], decisions_verified=decisions,
+            commands_verified=meta['commands_checked'], solver_steps_verified=meta['solver_steps_checked']))
+    assert len({m['starts_sha256'] for m in manifests}) == 1
+    save('vault', rows)
+    (ROOT/'results/vault.json').write_text(json.dumps(manifests, indent=2)+'\n', encoding='utf8')
+
+
 if __name__=='__main__':
-    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping, 'backflip': backflip, 'course': course}
+    groups = {'speed': speed, 'memory': memory, 'capacity': capacity, 'transfer': transfer, 'transition': transition, 'stopping': stopping, 'backflip': backflip, 'course': course, 'vault': vault}
     p = argparse.ArgumentParser()
     p.add_argument('group', choices=groups)
     groups[p.parse_args().group]()

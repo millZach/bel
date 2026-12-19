@@ -71,6 +71,20 @@ FL_GRIP=1 bash build.sh
 FL_GRIP=1 python3 -B tests/memory_checks.py
 ```
 
+The arena build has the terrain tiles and the landing contact together, for the obstacle course with jumps. On a course a body part reports support only within 2.5 mm of the ground under it. With no course assigned the build repeats landing-build recordings bit for bit.
+
+```bash
+FL_TRACK=1 FL_LAND=1 bash build.sh
+export FL_TRACK=1 FL_LAND=1
+python3 -B tests/build_check.py
+python3 -B tests/build_check.py steps
+python3 -B tests/arena_check.py checks/catch01-take.npz checks/spin01-take.npz
+python3 -B tests/drop_check.py
+unset FL_TRACK FL_LAND
+```
+
+`tests/build_check.py` prints a digest of a fixed open-loop motion. Run it with each build's flags before and after a native change: an unchanged build prints the same digest. `tests/arena_check.py` replays the landing-build takes you name and checks the reported support on raised ground, a drop, a trench, an edge and a box face. `tests/drop_check.py` prints a known limit of the tiles. It drops the standing body at 3 to 13 m/s. With 8 m/s of forward speed, 3 of 264 drops pass through a course tile and none through the plain floor. The course test therefore fails any trial in which a joint separates by 21 mm.
+
 For a small training exercise, compare recurrent and zero-carry heads from the same initialization. These commands do not require a private checkpoint. The short training budget exercises file formats and gradient flow. It cannot reproduce the published full-training scores.
 
 ```bash
@@ -318,6 +332,78 @@ unset FL_LAND
 ```
 
 Development trials use `--seed 7311`, `7312` or `7313` with `--n 24`, `48` or `96` and other folder names. `--set key=value` changes one entry of the plan in `src/circuit.py`, such as the brake point `box`, the rate `drop` at which the request falls there, the second brake point `ease` and its rate `soft`. `--stop` and the other network options swap one frozen network. Keep `--batch 12`: the same start in a different batch follows a slightly different path. `tools/course_video.py` draws a silent stick-figure film of one saved trial with its lane map and station marks, and needs Pillow and ffmpeg.
+
+## Obstacle course, jump and backflip
+
+Stage 3 runs on the arena build. `src/station.py` trains a standing jump behind the frozen walking network: the walker has the body for `--lead` decisions, walks to a mark and stops, and the skill has it for the rest. `--task trench` and `--task box` pick the obstacle and its score, and `--size` grows it from a fraction to full size over the run. `src/dismount.py` trains the flip inside the course plan from a stand in front of the box, behind the frozen walker and the frozen box jump named by `--mount`. `--ahead` and `--width` set where the weight should be heading at the landing, `--sight` adds the three flight readings with zero weights, `--free sight` holds the search to them and `--stress` widens the practice starts. `--course` gives the practice starts of either trainer the floor grip, motor strength and body weight ranges of the course's four-point starts. `src/vault.py` is the plan and `tests/vault_test.py` the test. Every command up to `unset FL_PACK` writes a new directory.
+
+```bash
+export FL_TRACK=1 FL_LAND=1 FL_PACK=1
+jump=(--n 192 --h 187 --lead 96 --updates 400 --sigma .3 --repeat 4 --size 0 1)
+python3 -B src/record.py station box01 --task box --seed 52013 "${jump[@]}" --threads 7
+python3 -B src/record.py station trench02 --task trench --seed 52017 "${jump[@]}" --threads 6
+full=(--h 187 --lead 96 --size 1 1 --level 1)
+python3 -B src/record.py station box02 --task box --init runs/box01/0380.npz --seed 52027 --n 192 "${full[@]}" \
+  --updates 200 --sigma .06 --threads 6 --repeat 8 --stress 1.25
+wide=(--n 384 "${full[@]}" --updates 150 --sigma .06 --repeat 16 --course --validate 10)
+python3 -B src/record.py station trench03 --task trench --init runs/trench02/0280.npz --seed 52063 "${wide[@]}" --threads 8
+python3 -B src/record.py station box03 --task box --init runs/box02/0080.npz --seed 52065 "${wide[@]}" --threads 7
+python3 -B src/record.py station box04 --task box --init runs/box03/0130.npz --seed 52069 --n 288 "${full[@]}" \
+  --updates 150 --sigma .04 --threads 5 --repeat 12 --course --validate 10
+
+python3 -B src/record.py dismount dismount01 --mount runs/box01/0280.npz --init runs/catch01/0180.npz --seed 52021 \
+  --n 192 --h 352 --updates 300 --sigma .12 --threads 7 --repeat 4
+python3 -B src/record.py dismount dismount02 --mount runs/box01/0380.npz --init runs/dismount01/0040.npz --seed 52023 \
+  --n 192 --h 382 --updates 300 --sigma .10 --threads 7 --repeat 4
+later=(--mount runs/box02/0080.npz --n 192 --h 382 --repeat 8)
+python3 -B src/record.py dismount dismount04 "${later[@]}" --init runs/dismount02/0100.npz --seed 52031 --updates 240 --sigma .05 --threads 8
+python3 -B src/record.py dismount dismount05 "${later[@]}" --init runs/dismount04/0040.npz --seed 52037 --updates 240 --sigma .05 --threads 7
+aim=(--ahead .17 --width .12 --spin 0)
+python3 -B src/record.py dismount dismount06 "${later[@]}" "${aim[@]}" --init runs/dismount05/0060.npz --seed 52041 \
+  --updates 300 --sigma .05 --threads 8
+python3 -B src/record.py dismount dismount09 "${later[@]}" "${aim[@]}" --init runs/dismount06/0120.npz --seed 52053 \
+  --updates 300 --sigma .04 --threads 7 --sight --free all --stress 1.2
+quiet=(--n 480 --h 382 --repeat 20 --validate 10 "${aim[@]}")
+python3 -B src/record.py dismount dismount11 --mount runs/box02/0080.npz "${quiet[@]}" --init runs/dismount09/0060.npz --seed 52061 \
+  --updates 80 --sigma .05 --threads 12 --free sight
+python3 -B src/record.py dismount dismount12 --mount runs/box03/0130.npz "${quiet[@]}" --init runs/dismount11/0020.npz --seed 52067 \
+  --updates 70 --sigma .03 --threads 10 --free all --course
+last=(--mount runs/box04/0140.npz --init runs/dismount12/0060.npz --n 480 --h 382 --repeat 20 --validate 5 --width .12 --spin 0)
+python3 -B src/record.py dismount dismount13 "${last[@]}" --seed 52071 --updates 30 --sigma .03 --threads 8 --ahead .21 --free all --course
+python3 -B src/record.py dismount dismount14 "${last[@]}" --seed 52073 --updates 30 --sigma .03 --threads 8 --ahead .17 --free all --course
+unset FL_PACK
+```
+
+`dismount01`, `02`, `04`, `05`, `09` and `11` were stopped by hand after updates 49, 164, 143, 82, 134 and 48. Each checkpoint named above was saved before its run stopped. A run stopped by hand has no run number and no chapter in the recording catalog. The ten that finished are runs 47 to 56 in the order `box01`, `trench02`, `box02`, `dismount06`, `trench03`, `box03`, `box04`, `dismount12`, `dismount13`, `dismount14`. The code changed between these lessons, and each run's `config.json` records what it used: `dismount01` and `02` stopped the walker 10 cm short of the far end of the box, the later ones 7 cm, and `dismount04` still scored the landing with the flat-floor measure.
+
+Pick checkpoints on development starts. The trainer's own 17 validation starts cannot rank them, and neither can one count of 48.
+
+```bash
+python3 -B tests/station_screen.py trench runs/trench03/0150.npz --course --n 192 --seed 88131
+python3 -B tests/station_screen.py box runs/box04/0140.npz --course --n 192 --seed 88131
+python3 -B tests/dismount_screen.py runs/dismount14/0015.npz --mount runs/box04/0140.npz --course --seed 9921
+python3 -B tests/vault_test.py vault-dev --n 48 --seed 7312 --batch 12
+python3 -B tests/vault_test.py stand-dev --stand --n 48 --seed 7411 --set trench=1.0 block=3.0
+```
+
+`tests/station_screen.py` counts jumps that pass the training rules and stay up, at full size. `tests/dismount_screen.py` counts flips that stand behind the frozen walker and the box jump named by `--mount`. The other pick seeds were 88132 for the jumps and 9922 for the flip, and the fresh ones 88133, 88134, 9923 and 9924. `--stand` starts a development chain from a stand in front of the trench and skips the flat run. `--trench`, `--mount` and `--flip` swap one frozen network, and `--set key=value` changes one entry of the plan in `src/vault.py`.
+
+The final test and its three controls share one seed. `tools/blind.py` writes the copy of the flip with its flight readings off. The last two commands rewrite their outputs.
+
+```bash
+final=(--n 48 --seed 815263 --batch 12 --threads 4)
+python3 -B tests/vault_test.py vault-48 "${final[@]}" --keep 0 1 2 3
+python3 -B tests/vault_test.py vault-48-narrow "${final[@]}" \
+  --trench runs/trench02/0280.npz --mount runs/box02/0080.npz --flip runs/dismount11/0020.npz
+PYTHONPATH=src python3 -B tools/blind.py runs/dismount14/0015.npz checks/flip-blind.npz
+python3 -B tests/vault_test.py vault-48-blind "${final[@]}" --flip checks/flip-blind.npz
+python3 -B tests/vault_test.py vault-48-before "${final[@]}" --flip runs/catch01/0180.npz
+python3 -B tools/scorebook.py vault
+PYTHONPATH=tools python3 -B tools/vault_video.py media/bel-course-3.mp4 evaluation/vault-48/pass.npz
+unset FL_TRACK FL_LAND
+```
+
+Keep `--batch 12` here too. `tools/vault_video.py` draws a silent stick-figure film of one saved trial with the trench, the box, the lane map and the station marks, and needs Pillow and ffmpeg.
 
 ## Data and assets
 

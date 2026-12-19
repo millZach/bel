@@ -27,3 +27,13 @@ blockstop03|5|158|150|128|Harder stops|Faster requests from the best checkpoint|
 blockstop04|1|159|143|128|An earlier parent|The same lesson from an earlier checkpoint|72
 blockstop05|4|146|164|128|Staying in the lane|A cost for drifting sideways while braking|72
 blockstop06|2|150|82|128|A stronger lane cost|Twice the cost, and a worse stop|72
+box01|3|400|70|117|Onto the box|A standing jump behind the walking network|78
+trench02|5|400|70|117|Across the trench|A standing jump over a 45 cm gap|78
+box02|5|200|70|117|Onto the box, steadier|Harder starts from the best checkpoint|78
+dismount06|5|300|200|170|A backflip off the box|Trained inside the course plan|78
+trench03|5|150|70|117|Across the trench, wider starts|The course's full range of grip, strength and weight|78
+box03|5|150|70|117|Onto the box, wider starts|The same wider range|78
+box04|5|150|70|117|Onto the box, once more|A second lesson on the wider range|78
+dismount12|5|70|200|170|The flip behind the new jump|The wider range, with readings in flight|78
+dismount13|5|30|200|170|A landing aimed further forward|The target moved 4 cm ahead|78
+dismount14|5|30|200|170|The flip behind the last box jump|The flip used in the course test|78

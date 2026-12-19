@@ -4,7 +4,7 @@ import ctypes as C
 import os
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
-HULL='cast' if os.getenv('FL_CAST')=='1' else 'landing' if os.getenv('FL_LAND')=='1' else 'grip' if os.getenv('FL_GRIP')=='1' else 'course' if os.getenv('FL_TRACK')=='1' else 'outer' if os.getenv('FL_ARMOR')=='1' else 'stride'
+HULL='cast' if os.getenv('FL_CAST')=='1' else ('arena' if os.getenv('FL_TRACK')=='1' else 'landing') if os.getenv('FL_LAND')=='1' else 'grip' if os.getenv('FL_GRIP')=='1' else 'course' if os.getenv('FL_TRACK')=='1' else 'outer' if os.getenv('FL_ARMOR')=='1' else 'stride'
 lib=C.CDLL(str(ROOT/'build'/('lib'+HULL+'.so')))
 ptr=C.c_void_p
 lib.create_batch.argtypes=[C.c_int]*4
@@ -14,7 +14,7 @@ lib.actuator_table.argtypes=[ptr];lib.actuator_table.restype=None
 lib.reset_batch.argtypes=[ptr]*5;lib.reset_batch.restype=None
 lib.advance_batch.argtypes=[ptr,ptr,ptr,C.c_float,C.c_int,ptr]
 lib.advance_batch.restype=C.c_int
-if HULL=='course':
+if HULL in ('course','arena'):
  lib.assign_terrain.argtypes=[ptr]*3;lib.assign_terrain.restype=None
 if HULL=='grip':
  lib.set_floor_friction.argtypes=[ptr,ptr];lib.set_floor_friction.restype=None
@@ -47,7 +47,7 @@ class Batch:
   self.h=lib.create_batch(n,min(threads or int(os.getenv('FL_THREADS','6')),n),iterations,corrections)
   self.active=np.zeros(n,bool)
  def terrain(self,rows,mask=None):
-  if HULL!='course':raise ValueError('Course collider requires FL_TRACK=1')
+  if HULL not in ('course','arena'):raise ValueError('Course collider requires FL_TRACK=1')
   profiles=np.require(rows,np.float32,['C','A'])
   assert profiles.shape==(self.n,32,4) and np.isfinite(profiles).all()
   valid=(profiles[:,:,1]-profiles[:,:,0])>.005

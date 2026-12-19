@@ -18,6 +18,12 @@
 #include <Jolt/Physics/Collision/GroupFilterTable.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Constraints/SixDOFConstraint.h>
+#if defined(FL_TRACK)&&defined(FL_LAND)
+#include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -156,9 +162,43 @@ struct World {
  Body *b[NB]{},*floor=nullptr;
  SixDOFConstraint *motor[NB]{};
  Config cfg;
+#if defined(FL_TRACK)&&defined(FL_LAND)
+ std::array<float,NS*4> rows{};bool tiled=false;
+ struct Only final:BodyFilter{
+  BodyID id;explicit Only(BodyID i):id(i){}
+  bool ShouldCollide(const BodyID& b)const override{return b==id;}
+  bool ShouldCollideLocked(const Body& b)const override{return b.GetID()==id;}
+ };
+ // The landing build reports support only within 2.5 mm of the floor. On a course the ground
+ // is not at zero. Where it is level under the body, measure from that level with the same
+ // bound as the flat floor. Across an edge or on a slope, ask the collider for the distance.
+ bool planted(const Body*z)const{
+  const AABox box=z->GetWorldSpaceBounds();
+  const float d0=-box.mMax.GetY(),d1=-box.mMin.GetY();
+  float lo=1e9f,hi=-1e9f;
+  for(int i=0;i<NS;i++){
+   const float*r=rows.data()+i*4;const float a=r[0],b=r[1];
+   if(b<=a+.002f||b<d0||a>d1)continue;
+   for(float d:{std::max(a,d0),std::min(b,d1)}){
+    const float h=r[2]+(r[3]-r[2])*(d-a)/(b-a);lo=std::min(lo,h);hi=std::max(hi,h);
+   }
+  }
+  if(hi<lo)return false;
+  if(hi-lo<1e-6f)return !(box.mMin.GetZ()-hi>.0025f);
+  CollideShapeSettings s;s.mMaxSeparationDistance=.0025f;
+  AnyHitCollisionCollector<CollideShapeCollector> hit;
+  physics.GetNarrowPhaseQueryNoLock().CollideShape(z->GetShape(),Vec3::sReplicate(1),z->GetCenterOfMassTransform(),s,RVec3::sZero(),hit,{},{},Only(floor->GetID()));
+  return hit.HadHit();
+ }
+#endif
  using Axis=SixDOFConstraintSettings::EAxis;
  static Axis ax(int i){return Axis(3+i);}
- World(const Library& lib,const Config &c,const float *pose,int vel,int pos,const Shape *terrain=nullptr):cfg(c){
+ World(const Library& lib,const Config &c,const float *pose,int vel,int pos,const Shape *terrain=nullptr,const float *profile=nullptr):cfg(c){
+#if defined(FL_TRACK)&&defined(FL_LAND)
+  if(terrain&&profile){std::copy(profile,profile+NS*4,rows.begin());tiled=true;}
+#else
+  (void)profile;
+#endif
   physics.Init(24,1,128,96,mapping,layers,pairs);
   PhysicsSettings settings;
   settings.mNumVelocitySteps=vel;settings.mNumPositionSteps=pos;
@@ -270,6 +310,10 @@ struct World {
    }
 #ifdef FL_LAND
    // A speculative constraint alone does not count as a planted foot.
+#ifdef FL_TRACK
+   if(tiled){if(p[13]&&!planted(z))p[13]=0.f;}
+   else
+#endif
    if(z->GetWorldSpaceBounds().mMin.GetZ()>.0025f)p[13]=0.f;
 #endif
    store(p+16,h&&i?motor[i]->GetTotalLambdaMotorRotation()/h:ZERO);
@@ -291,10 +335,14 @@ struct World {
 struct Batch {
  Library lib;
  std::vector<ShapeRef> terrains;
+ std::vector<float> rows;
  std::vector<std::unique_ptr<World>> world;
  std::vector<std::unique_ptr<Worker>> work;
  int n,threads,vel,pos;
  Batch(int n_,int t,int v,int p):terrains(n_),world(n_),work(t),n(n_),threads(t),vel(v),pos(p){
+#ifdef FL_TRACK
+  rows.assign(size_t(n_)*NS*4,0.f);
+#endif
   for(auto& w:work)w=std::make_unique<Worker>();
  }
 };
@@ -308,6 +356,7 @@ extern "C" {
   #pragma omp parallel for num_threads(b->threads) schedule(static)
   for(int i=0;i<b->n;i++)if(!mask||mask[i]){
    b->terrains[i]=make_track(rows+i*NS*4);
+   std::copy(rows+i*NS*4,rows+(i+1)*NS*4,b->rows.begin()+size_t(i)*NS*4);
   }
  }
 #endif
@@ -321,7 +370,11 @@ extern "C" {
  void reset_batch(Batch*b,const Config*c,const float*start,const int*mask,float*out){
   #pragma omp parallel for num_threads(b->threads) schedule(static)
   for(int i=0;i<b->n;i++)if(!mask||mask[i]){
-   b->world[i]=std::make_unique<World>(b->lib,c[i],start+i*NA,b->vel,b->pos,b->terrains[i].GetPtr());
+   const float*profile=nullptr;
+#ifdef FL_TRACK
+   if(b->terrains[i])profile=b->rows.data()+size_t(i)*NS*4;
+#endif
+   b->world[i]=std::make_unique<World>(b->lib,c[i],start+i*NA,b->vel,b->pos,b->terrains[i].GetPtr(),profile);
    b->world[i]->state(out+i*NB*NF,0);
   }
  }

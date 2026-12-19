@@ -30,12 +30,12 @@ def clock(t,centers,width):
  # Radial basis hidden units. The centers define overlapping receptive
  # fields of elapsed time. All joint weights on them start at zero.
  return np.exp(-.5*((t-centers)/width)**2).astype('f')
-def sensors(o,z):
- h=z[:,0,2];uc=o[:,11];lean=forward_lean(z[:,1])
+def sensors(o,z,floor=0.):
+ h=z[:,0,2]-floor;uc=o[:,11];lean=forward_lean(z[:,1])
  return np.tanh(np.stack((3.5*(h-1.05),.52*o[:,14],1.4*lean,
     .70*o[:,18],.74*o[:,13],1.1*(uc-1.),.55*(o[:,34]+o[:,43]),.68*(2.-o[:,95]-o[:,113])),1))
 class Skill:
- def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61,land=0,hold=.6,spin=0,catch=0):
+ def __init__(self,base,units=12,span=1.48,width=.086,feedback=.23,blend=.61,land=0,hold=.6,spin=0,catch=0,sight=0):
   self.base=base;self.policy=load(base);self.dims=self.policy.dims
   self.units=units;self.span=span;self.width=width
   self.centers=np.linspace(.068,span,units,dtype='f');self.feedback=feedback;self.blend=blend
@@ -50,11 +50,16 @@ class Skill:
   # active while the landing units are, so balance after touchdown is tuned apart from the launch.
   assert land or not catch
   self.catch=8 if catch else 0
-  self.nc=units+land+spin+8+self.catch;self.ndim=7*self.nc
+  # Optional flight readings. Three signals that are live only in the air: how fast the trunk is turning,
+  # how long until the ground, and how far the trunk will have turned by then. A launch that came out
+  # strong or weak shows in them while there is still time to open or tuck.
+  assert land or not sight
+  self.sight=3 if sight else 0
+  self.nc=units+land+spin+8+self.catch+self.sight;self.ndim=7*self.nc
  def start(self,n):
   if not self.land:return None
   return dict(stood=np.zeros(n,bool),air=np.zeros(n,'i'),flown=np.zeros(n,bool),down=np.full(n,-1.,'f'),
-    raw=None,turn=np.zeros((n,2),'f'))
+    raw=None,turn=np.zeros((n,2),'f'),fly=np.zeros(n,bool))
  def phase(self,z,t,f):
   # A touchdown is any floor contact after four or more decisions in a row with nothing
   # on the floor, once the boots have carried the body. It is detected once per attempt.
@@ -64,34 +69,55 @@ class Skill:
   f['flown']|=f['air']>=4
   f['down']=np.where(f['flown']&touch&(f['down']<0),np.float32(t),f['down'])
   on=f['down']>=0
-  p=[clock(t,self.centers,self.width)[None,:]*(~on)[:,None],
+  # One clock for the batch, or one per trial when each starts the skill at its own time.
+  lead=clock(t,self.centers,self.width)[None,:] if np.ndim(t)==0 else clock(np.asarray(t,'f')[:,None],self.centers[None,:],self.width)
+  p=[lead*(~on)[:,None],
     clock((t-f['down'])[:,None],self.after[None,:],self.width)*on[:,None]]
-  if self.spin:
+  if self.spin or self.sight:
    # Backward turn of pelvis and chest, added up between decisions while nothing is on the floor.
    raw=np.stack([backward(z[:,0]),backward(z[:,1])],1)
    flying=f['stood']&~touch&~on
    if f['raw'] is not None:f['turn']+=np.where(flying[:,None],np.angle(np.exp(1j*(raw-f['raw']))),0.).astype('f')
-   f['raw']=raw
-   p.append(clock((.4*f['turn'][:,0]+.6*f['turn'][:,1])[:,None],self.arc[None,:],self.reach)*flying[:,None])
+   f['raw']=raw;f['fly']=flying
+   if self.spin:p.append(clock((.4*f['turn'][:,0]+.6*f['turn'][:,1])[:,None],self.arc[None,:],self.reach)*flying[:,None])
   caught=np.clip(p[1].sum(1),0.,1.)
   p=np.concatenate(p,1).astype('f')
   return p,np.clip(p.sum(1),0.,1.),caught
- def extend(self,weights,land=0,hold=.6,spin=0,catch=0):
-  # The same skill with new landing units, turn units or catch gains. Their weights start at zero.
-  assert (land or spin or catch) and not (land and self.land) and not (spin and self.spin) and not (catch and self.catch)
-  w=np.asarray(weights).reshape(self.nc,7);a=self.units;b=a+self.land;c=b+self.spin;e=c+8
+ def outlook(self,z,f,floor):
+  # The backward turning rate of the trunk, the time a falling point takes to bring the centre of mass
+  # to 0.81 m above the ground under the pelvis, and the turn the trunk will have made by then at this rate.
+  # Each is centred and scaled to about one, and all three are zero unless the body is in the air.
+  rate=-.5*(z[:,0,10]+z[:,1,10])
+  body=com(z);v=np.einsum('bk,k->b',z[:,:,9],MASS)/MASS.sum()
+  drop=np.maximum(0.,body[:,2]-floor-.81)
+  tau=(v+np.sqrt(v*v+19.62*drop))/9.81
+  turn=.4*f['turn'][:,0]+.6*f['turn'][:,1]
+  s=np.stack([(rate-13.)/5.,(tau-.22)/.15,(turn+rate*tau-5.9)/.8],1)
+  return (np.clip(s,-2.,2.)*f['fly'][:,None]).astype('f')
+ def extend(self,weights,land=0,hold=.6,spin=0,catch=0,sight=0):
+  # The same skill with new landing units, turn units, catch gains or flight readings. Their weights start at zero.
+  assert (land or spin or catch or sight) and not (land and self.land) and not (spin and self.spin) and not (catch and self.catch) and not (sight and self.sight)
+  w=np.asarray(weights).reshape(self.nc,7);a=self.units;b=a+self.land;c=b+self.spin;e=c+8;g=e+self.catch
   grown=Skill(self.base,self.units,self.span,self.width,self.feedback,self.blend,self.land or land,
-    self.hold if self.land else hold,self.spin or spin,self.catch or catch)
+    self.hold if self.land else hold,self.spin or spin,self.catch or catch,self.sight or sight)
   rows=[w[:a],w[a:b] if self.land else np.zeros((land,7),w.dtype),w[b:c] if self.spin else np.zeros((spin,7),w.dtype),w[c:e],
-    w[e:] if self.catch else np.zeros((grown.catch,7),w.dtype)]
+    w[e:g] if self.catch else np.zeros((grown.catch,7),w.dtype),w[g:] if self.sight else np.zeros((grown.sight,7),w.dtype)]
   return grown,np.concatenate(rows).ravel()
- def act(self,z,last,t,weights,flight=None):
+ def act(self,z,last,t,weights,flight=None,ground=None):
   ob,_=sense(z,last,0.,0.);ob[:,1:3]=0.
+  floor=0.
+  if ground is not None:
+   # On a course the heights are measured from the ground under the pelvis and under each boot.
+   assert self.land
+   floor=ground[:,0];ob[:,3]-=3.*floor;ob[:,27]-=floor
+   for i,k in enumerate((91,109)):ob[:,k+2:k+4]=np.minimum(3.,(z[:,4+5*i,14:16]-ground[:,i+1,None])*12.)
+   np.clip(ob,-5.,5.,out=ob)
   raw=self.policy.call(ob)
   if self.land:
-   p,mag,caught=self.phase(z,t,flight);signal=sensors(ob,z)
+   p,mag,caught=self.phase(z,t,flight);signal=sensors(ob,z,floor)
    stim=[p,signal*(self.feedback*mag)[:,None]]
    if self.catch:stim.append(signal*(self.feedback*caught)[:,None])
+   if self.sight:stim.append(self.outlook(z,flight,floor))
    stim=np.concatenate(stim,1)
   else:
    p=clock(t,self.centers,self.width)
@@ -112,6 +138,7 @@ class Skill:
   if self.land:kw=dict(kw,land=self.land,hold=self.hold)
   if self.spin:kw=dict(kw,spin=self.spin)
   if self.catch:kw=dict(kw,catch=1)
+  if self.sight:kw=dict(kw,sight=1)
   np.savez_compressed(path,model=self.base,hash=hashlib.sha256(Path(self.base).read_bytes()).hexdigest(),
      weights=weights,units=self.units,span=self.span,width=self.width,feedback=self.feedback,blend=self.blend,**kw)
  @classmethod
@@ -119,7 +146,8 @@ class Skill:
   import hashlib
   with np.load(path)as s:
    assert hashlib.sha256(Path(str(s['model'])).read_bytes()).hexdigest()==str(s['hash'])
-   more=(int(s['land']),float(s['hold']),int(s['spin']) if 'spin' in s.files else 0,int(s['catch']) if 'catch' in s.files else 0) if 'land' in s.files else ()
+   more=(int(s['land']),float(s['hold']),int(s['spin']) if 'spin' in s.files else 0,int(s['catch']) if 'catch' in s.files else 0,
+     int(s['sight']) if 'sight' in s.files else 0) if 'land' in s.files else ()
    a=cls(str(s['model']),int(s['units']),*[float(s[k])for k in ['span','width','feedback','blend']],*more)
    return a,s['weights'].copy()
 def setups(n,rng,u):

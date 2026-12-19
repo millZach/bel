@@ -416,6 +416,64 @@ class PublicChecks(unittest.TestCase):
         self.assertGreater(min(float(r["peak_mps"]) for r in new), 5.6)
         self.assertLess(max(float(r["slow_s"]) for r in new), 2.4)
 
+    def test_vault(self):
+        import json
+        reports = json.loads((ROOT/"results/vault.json").read_text(encoding="utf8"))
+        self.assertEqual(["new", "narrow", "blind", "before"], [r["group"] for r in reports])
+        self.assertEqual({815263}, {r["seed"] for r in reports})
+        self.assertEqual(1, len({r["starts_sha256"] for r in reports}))
+        for key in ("start", "walk", "run", "stop", "ease"):
+            self.assertEqual(1, len({r["sha256"][key] for r in reports}))
+        new, narrow, blind, before = reports
+        # The blind and before controls change the flip alone. The narrow control changes both jumps and the flip.
+        for other in (blind, before):
+            self.assertEqual((new["sha256"]["trench"], new["sha256"]["mount"]), (other["sha256"]["trench"], other["sha256"]["mount"]))
+        self.assertEqual(4, len({r["sha256"]["flip"] for r in reports}))
+        self.assertNotEqual(new["sha256"]["trench"], narrow["sha256"]["trench"])
+        self.assertNotEqual(new["sha256"]["mount"], narrow["sha256"]["mount"])
+        self.assertEqual(1, len({json.dumps(r["plan"], sort_keys=True) for r in reports}))
+        data = rows("vault")
+        self.assertEqual(192, len(data))
+        stations = ("clean", "start", "sprint", "box", "line", "lane", "gap", "mount", "flip", "fell")
+        counts, opening, jumps = {}, {}, {}
+        for report in reports:
+            trials = [r for r in data if r["group"] == report["group"]]
+            self.assertEqual(list(range(48)), [int(r["id"]) for r in trials])
+            self.assertEqual((30, 120, 224, 22, 12, "arena"), tuple(report[k] for k in ("decision_hz", "physics_hz", "iterations", "corrections", "batch", "geometry")))
+            self.assertEqual(report["commands_verified"], 21*report["decisions_verified"])
+            self.assertEqual(report["solver_steps_verified"], 4*(report["decisions_verified"]+48*report["hold_decisions"]))
+            counts[report["group"]] = tuple(sum(int(r[k]) for r in trials) for k in stations)
+            self.assertEqual(counts[report["group"]], tuple(report[k] for k in stations))
+            for r in trials:
+                # Until the trench every group runs the same networks from the same start.
+                first = tuple(r[k] for k in ("side", "release_ms", "first_second_m", "start", "sprint", "box", "line", "stop_at_m", "line_s"))
+                self.assertEqual(first, opening.setdefault(r["id"], first))
+                if report["group"] != "narrow":
+                    # Until the flip the three groups with the same jumps are one trial.
+                    both = tuple(r[k] for k in ("gap", "mount", "gap_clear_m", "mount_heel_m", "mount_rest_s"))
+                    self.assertEqual(both, jumps.setdefault(r["id"], both))
+                self.assertLess(float(r["worst_excess_Nm"]), .02)
+                self.assertEqual(r["fell"] == "1", bool(r["fall_stage"]))
+                self.assertEqual(int(r["clean"]), int(all(int(r[k]) for k in stations[1:9]) and r["fell"] == "0" and float(r["joint_mm"]) < 21.))
+                self.assertEqual(int(r["lane"]), int(float(r["side_m"]) <= report["lane_half_m"]))
+                if r["gap"] == "1":
+                    self.assertTrue(float(r["gap_toe_m"]) >= 0. and float(r["gap_clear_m"]) >= 0.)
+                if r["mount"] == "1":
+                    self.assertTrue(float(r["mount_heel_m"]) >= 0. and float(r["mount_toe_m"]) >= 0.)
+                if r["flip"] == "1":
+                    self.assertGreater(float(r["flip_turn_deg"]), 267.)
+                    self.assertGreater(float(r["flip_landing_deg"]), 312.)
+                    self.assertTrue(341. < float(r["flip_final_deg"]) < 379.)
+                    self.assertLess(float(r["flip_chest_up"]), -.85)
+                    self.assertGreaterEqual(float(r["flip_clear_m"]), 0.)
+                    self.assertGreaterEqual(float(r["flip_air_s"]), .3)
+                    self.assertLess(float(r["flip_gap_mm"]), 21.)
+        # Clean, start, sprint, stop box, line, lane, gap, box, flip and falls, of 48.
+        self.assertEqual({"new": (41, 48, 48, 47, 47, 46, 43, 43, 42, 6), "narrow": (34, 48, 48, 47, 47, 44, 41, 40, 35, 13),
+                          "blind": (14, 48, 48, 47, 47, 46, 43, 43, 15, 33), "before": (0, 48, 48, 47, 47, 45, 43, 43, 0, 46)}, counts)
+        self.assertEqual([{"flip": 1, "leap": 4, "brake": 1}, {"leap": 5, "flip": 4, "mount": 2, "brake": 1, "edge": 1},
+                          {"flip": 28, "leap": 4, "brake": 1}, {"flip": 41, "leap": 4, "brake": 1}], [r["falls_by_stage"] for r in reports])
+
     def test_highlight_index(self):
         def read_plan(name):
             path = ROOT/"plans"/(name+".txt")
